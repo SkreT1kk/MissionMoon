@@ -11,50 +11,127 @@ namespace MissionMoon
         public CharacterController player;
         public AnimationClip hatchClip;
         public ParticleSystem dust, thruster;
+        [SerializeField] ParticleSystem hatchPurge;
         public Light warningLight, engineLight;
         public AudioSource engineAudio, alarmAudio, impactAudio;
         public UnityEngine.UI.Image fade;
         public TextMeshProUGUI subtitle, status, hint, chapter;
         public GameObject bars;
+        public ShipCrashStates crashStates;
+        public AirFilterMission airFilterMission;
+        [SerializeField] Bounds oxygenCabin = new Bounds(new Vector3(-.15f,3.2f,0),new Vector3(6.8f,3f,3.35f));
+        OxygenReserve oxygen;
+        LunarCargoRover rover;
+        ShipPowerMission shipPower;
+        RightHandInventory equipment;
+        MissionHud hud;
+        float oxygenReturnMessageUntil;
         public float Elapsed { get; private set; }
         public bool InControl { get; private set; }
         public bool HatchOpen { get; private set; }
         public bool HasImpacted { get; private set; }
-        float hatch, pitch, yaw, verticalSpeed;
+        float hatch;
+        float introYaw, introPitch;
         bool captured;
         Vector3 landing = new Vector3(0, -.15f, 0);
+        Quaternion landedRotation = LandedRotation;
+        public static Quaternion LandedRotation => Quaternion.Euler(2.5f, 180, 14);
         Keyboard Keys => Keyboard.current;
-        void Start() { Application.runInBackground = true; RestartIntro(); }
+        void Start()
+        {
+            player.GetComponent<FirstPersonPlayer>().CreateJumpMeter(hint.GetComponentInParent<Canvas>());
+            if (!player.TryGetComponent(out oxygen)) oxygen = player.gameObject.AddComponent<OxygenReserve>();
+            hud = MissionHud.Create(status);
+            rover = FindAnyObjectByType<LunarCargoRover>();
+            shipPower = GetComponent<ShipPowerMission>();
+            equipment = player.GetComponent<RightHandInventory>();
+            Application.runInBackground = true;
+            if (crashStates) crashStates.CaptureLandedGearPose();
+            landing = ship.position;
+            landedRotation = ship.rotation;
+            RestartIntro();
+        }
+        public void FitLandingToGround()
+        {
+            if (!crashStates) return;
+            ship.SetPositionAndRotation(Vector3.zero, LandedRotation);
+            landedRotation = LandedRotation;
+            crashStates.Apply(1, 1);
+            float lowest = float.PositiveInfinity;
+            foreach (var part in crashStates.parts)
+                if (part.landingGear && part.renderer) lowest = Mathf.Min(lowest, part.renderer.bounds.min.y);
+            if (!float.IsInfinity(lowest)) landing.y = .025f - lowest;
+            ship.position = landing;
+        }
         public void RestartIntro()
         {
+            if (rover)
+            {
+                rover.Exit(player,player.GetComponent<FirstPersonPlayer>(),view);
+                rover.ResetDrive();
+            }
+            if (shipPower) shipPower.ResetMission();
+            if (equipment) equipment.ResetInventory();
             Elapsed = 0; InControl = false; HasImpacted = false; HatchOpen = false; hatch = 0;
+            introYaw = introPitch = 0;
+            player.GetComponent<FirstPersonPlayer>().EndVisual();
+            if (hud) hud.gameObject.SetActive(false);
+            if (airFilterMission) airFilterMission.ResetMission();
             player.enabled = false; view.transform.SetParent(null); bars.SetActive(true);
+            if (hatchPurge) hatchPurge.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             thruster.Play(); engineAudio.Play(); alarmAudio.Play();
-            Capture(false); Evaluate(0);
+            Capture(Application.isFocused); Evaluate(0);
         }
         public void Seek(float seconds)
         {
-            if (InControl) { InControl = false; player.enabled = false; view.transform.SetParent(null); bars.SetActive(true); }
+            if (InControl && shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
+            if (InControl && rover) rover.Exit(player,player.GetComponent<FirstPersonPlayer>(),view);
+            if (InControl) { InControl = false; player.GetComponent<FirstPersonPlayer>().EndVisual(); if (hud) hud.gameObject.SetActive(false); player.enabled = false; view.transform.SetParent(null); bars.SetActive(true); }
             Elapsed = Mathf.Clamp(seconds, 0, 18); Evaluate(Elapsed);
         }
         public void SetHatch(bool open) { HatchOpen = open; }
         void Update()
         {
-            if (Keys != null && Keys.rKey.wasPressedThisFrame) { RestartIntro(); return; }
+            if (Application.isFocused && Keys != null && Keys.rKey.wasPressedThisFrame) { RestartIntro(); return; }
             if (!InControl)
             {
-                if (Keys != null && Keys.spaceKey.wasPressedThisFrame) Elapsed = 17.9f;
+                IntroLookUpdate();
+                if (Application.isFocused && Keys != null && Keys.spaceKey.wasPressedThisFrame) Elapsed = 17.9f;
                 Elapsed = Mathf.Min(18, Elapsed + Time.deltaTime); Evaluate(Elapsed);
                 if (Elapsed >= 18) BeginControl();
             }
             else PlayerUpdate();
         }
+        void IntroLookUpdate()
+        {
+            if (!Application.isFocused) { if (captured) Capture(false); return; }
+            if (Keys != null && Keys.escapeKey.wasPressedThisFrame) Capture(false);
+            if (!captured && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Capture(true);
+            if (captured && Mouse.current != null) AddIntroLook(Mouse.current.delta.ReadValue());
+        }
+        public void AddIntroLook(Vector2 delta)
+        {
+            introYaw = Mathf.Repeat(introYaw + delta.x * .095f + 180, 360) - 180;
+            introPitch = Mathf.Clamp(introPitch - delta.y * .095f, -65, 65);
+        }
         void LateUpdate()
         {
-            hatch = Mathf.MoveTowards(hatch, HatchOpen && InControl ? 1 : 0, Time.deltaTime / 2.8f);
-            if (hatchClip) hatchClip.SampleAnimation(visual.gameObject, Mathf.Lerp(104f / 25f, 0, hatch));
+            UpdateHatch(Time.deltaTime);
+            if (crashStates) crashStates.EvaluateIntro(InControl ? 18 : Elapsed);
+            if (InControl && rover && rover.Riding) rover.PositionCamera(view);
+            if (InControl && shipPower && shipPower.PilotSeated) shipPower.ViewPilot(view);
         }
+
+        void UpdateHatch(float deltaTime)
+        {
+            float previous = hatch;
+            hatch = Mathf.MoveTowards(hatch, HatchOpen && InControl ? 1 : 0, deltaTime / 2.8f);
+            if (hatchClip) hatchClip.SampleAnimation(visual.gameObject, Mathf.Lerp(104f / 25f, 0, hatch));
+            if (hatchPurge && InControl && previous > 0 && hatch == 0 && !HatchOpen && IsInsideCabin())
+                hatchPurge.Play();
+        }
+
         public void Evaluate(float t)
         {
             // Three shots, one continuous trajectory. Impact at 10 seconds.
@@ -67,30 +144,57 @@ namespace MissionMoon
             else if (t < 10)
             {
                 float u = (t - 8.5f) / 1.5f;
-                ship.position = Vector3.Lerp(new Vector3(-8, 10, 32), new Vector3(0, -.02f, 14), u);
+                ship.position = Vector3.Lerp(new Vector3(-8, 10, 32), new Vector3(0, landing.y + .08f, 14), u);
                 ship.rotation = Quaternion.Euler(Mathf.Lerp(14, 0, u), 180, Mathf.Lerp(6, 0, u));
             }
             else
             {
                 float u = Mathf.Clamp01((t - 10) / 2);
-                ship.position = Vector3.Lerp(new Vector3(0, -.02f, 14), landing, 1 - (1-u)*(1-u));
+                ship.position = Vector3.Lerp(new Vector3(0, landing.y + .08f, 14), landing, 1 - (1-u)*(1-u));
                 float bounce = Mathf.Exp(-(t-10)*3) * Mathf.Sin((t-10)*17);
                 ship.position += Vector3.up * Mathf.Abs(bounce) * .22f;
-                ship.rotation = Quaternion.Euler(bounce * 2.5f, 180, bounce * 3);
-                if (!HasImpacted) { HasImpacted = true; dust.transform.position = new Vector3(0,.12f,14); dust.Play(); impactAudio.Play(); }
+                // The broken strut leaves a visible list; preserve it when control begins.
+                float settle = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(10, 11.3f, t));
+                ship.rotation = Quaternion.Slerp(Quaternion.Euler(0,180,0), landedRotation, settle)
+                    * Quaternion.Euler(bounce * 2.5f, 0, bounce * 3);
+                if (t < 10.85f || !HasImpacted)
+                    dust.transform.position = ship.position + Vector3.up * .70f;
+                if (!HasImpacted)
+                {
+                    HasImpacted = true;
+                    dust.Play();
+                    impactAudio.Play();
+                }
             }
             Vector3 cameraPosition, target;
             float shake = t < 10 ? .055f : Mathf.Exp(-(t-10)*2.4f)*.22f;
             if (t < 3.2f)
-            { cameraPosition = cockpit.position; target = cockpitLook.position + Vector3.down * 8; view.fieldOfView = 68; }
+            { cameraPosition = cockpit.position; target = cockpitLook.position; view.fieldOfView = 68; }
             else if (t < 8.2f)
-            { cameraPosition = ship.position + new Vector3(20, 9, -26); target = ship.position + Vector3.up*2; view.fieldOfView = 48; }
+            { cameraPosition = ship.position + new Vector3(12, 5.5f, -15); target = ship.position + Vector3.up*2.5f; view.fieldOfView = 46; }
             else if (t < 12.5f)
-            { cameraPosition = new Vector3(17, 4.8f, -15); target = ship.position + Vector3.up*2.4f; view.fieldOfView = 52; }
+            { cameraPosition = Vector3.Lerp(new Vector3(16, 4.8f, 2), new Vector3(12, 4.3f, -11), Mathf.SmoothStep(0,1,Mathf.InverseLerp(8.2f,12.5f,t))); target = ship.position + Vector3.up*2.4f; view.fieldOfView = 49; }
             else
             { cameraPosition = cockpit.position; target = cockpitLook.position; view.fieldOfView = 68; shake = t<15 ? 0 : .008f; }
+            float sinceImpact = t - 10f;
+            float impactShake = sinceImpact >= 0 && sinceImpact < 1.7f
+                ? Mathf.Exp(-sinceImpact * 3.3f) : 0f;
+            bool exterior = t >= 3.2f && t < 12.5f;
+            if (exterior)
+            {
+                cameraPosition = target + Quaternion.Euler(introPitch, introYaw, 0) * (cameraPosition - target);
+                cameraPosition.y = Mathf.Max(.65f, cameraPosition.y);
+            }
             view.transform.position = cameraPosition + new Vector3(Mathf.Sin(t*49), Mathf.Sin(t*37), 0)*shake;
-            view.transform.rotation = Quaternion.LookRotation(target - view.transform.position, Vector3.up);
+            view.transform.rotation = Quaternion.LookRotation(target - view.transform.position, exterior ? Vector3.up : ship.up);
+            if (!exterior) view.transform.rotation *= Quaternion.Euler(introPitch, introYaw, 0);
+            if (impactShake > 0)
+            {
+                var kick = new Vector3(Mathf.Sin(sinceImpact * 43f + .6f) * .47f,
+                    Mathf.Cos(sinceImpact * 53f) * .54f, Mathf.Sin(sinceImpact * 36f) * .29f);
+                view.transform.position += view.transform.rotation * (kick * impactShake);
+                view.transform.rotation *= Quaternion.Euler(kick.y * 10f * impactShake, kick.x * 9f * impactShake, kick.x * 13f * impactShake);
+            }
             warningLight.intensity = t < 10 ? (Mathf.Sin(t*9)>0 ? 5 : .3f) : 1.1f;
             engineLight.intensity = t < 10 ? 8 + 4*Mathf.Sin(t*28) : 0;
             if (t>=10 && thruster.isPlaying) thruster.Stop();
@@ -101,40 +205,92 @@ namespace MissionMoon
             chapter.text = t<10 ? "МИССИЯ ЛУНА  /  АВАРИЙНОЕ СНИЖЕНИЕ" : "МИССИЯ ЛУНА  /  ПОВЕРХНОСТЬ";
             status.text = t<10 ? "ТЯГА НЕСТАБИЛЬНА    •    ПОТЕРЯ ВЫСОТЫ" : "ДВИГАТЕЛЬ ОТКЛЮЧЁН    •    СВЯЗЬ ПОТЕРЯНА";
             subtitle.text = t<3.2f ? "Отказ основного двигателя. Приготовиться к удару." : t<8.2f ? "Резервная тяга. Держим корпус над поверхностью." : t<10 ? "Контакт через три… два…" : t<12.5f ? "" : t<15 ? "" : "Корпус герметичен. Резерв кислорода ограничен.";
-            hint.text = "ПРОБЕЛ — ПРОПУСТИТЬ";
+            hint.text = captured ? "МЫШЬ — ОБЗОР    ПРОБЕЛ — ПРОПУСТИТЬ    ESC — КУРСОР" : "ЩЕЛЧОК — ОБЗОР МЫШЬЮ    ПРОБЕЛ — ПРОПУСТИТЬ";
+            if (crashStates) crashStates.EvaluateIntro(t);
         }
         void BeginControl()
         {
-            InControl = true; ship.position = landing; ship.rotation = Quaternion.Euler(0,180,0);
+            var lookDirection = view.transform.forward;
+            InControl = true; ship.position = landing; ship.rotation = landedRotation;
             player.transform.position = spawn.position + Vector3.up*.03f;
-            yaw = Quaternion.LookRotation(cockpitLook.position-cockpit.position,Vector3.up).eulerAngles.y; pitch = 0;
-            player.transform.rotation = Quaternion.Euler(0,yaw,0); view.transform.SetParent(player.transform);
-            view.transform.localPosition = Vector3.up*1.53f; view.transform.localRotation = Quaternion.identity;
+            var rig=player.GetComponent<FirstPersonPlayer>();
+            view.transform.SetParent(rig.eye,false);
+            view.transform.localPosition = Vector3.zero; view.transform.localRotation = Quaternion.identity;
+            rig.Begin(lookDirection);
+            if (oxygen)
+            {
+                oxygen.ResetReserve();
+
+            }
+            oxygenReturnMessageUntil = 0;
             player.enabled = true; bars.SetActive(false); fade.color = Color.clear; subtitle.text = "";
-            chapter.text = "01  /  ПОСЛЕ ПОСАДКИ"; Capture(true);
+            chapter.text = status.text = hint.text = "";
+            hud.gameObject.SetActive(true);
+            hud.SelectSlot(0);
+            Capture(true);
         }
         void Capture(bool on) { captured = on; Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
         void PlayerUpdate()
         {
-            if (Keys != null && Keys.escapeKey.wasPressedThisFrame) Capture(false);
-            if (!captured && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Capture(true);
-            if (captured && Mouse.current != null)
+            var rig = player.GetComponent<FirstPersonPlayer>();
+            oxygen.InsideCabin = IsInsideCabin();
+            var keys = Application.isFocused ? Keys : null;
+            if (keys != null && keys.gKey.wasPressedThisFrame)
             {
-                Vector2 delta = Mouse.current.delta.ReadValue(); yaw += delta.x*.095f; pitch = Mathf.Clamp(pitch-delta.y*.095f,-80,80);
-                player.transform.rotation = Quaternion.Euler(0,yaw,0); view.transform.localRotation = Quaternion.Euler(pitch,0,0);
+                if (shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
+                else if (shipPower && shipPower.NearPilot(player.transform.position) && oxygen.InsideCabin) shipPower.EnterPilot();
+                else if (rover && rover.Riding) { if (rover.Grounded) rover.Exit(player,rig,view); }
+                else if (rover && rover.IsNear(player.transform.position)) rover.Board(player,rig);
             }
-            Vector2 input = Vector2.zero;
-            if (Keys != null && captured) input = new Vector2((Keys.dKey.isPressed?1:0)-(Keys.aKey.isPressed?1:0),(Keys.wKey.isPressed?1:0)-(Keys.sKey.isPressed?1:0));
-            input = Vector2.ClampMagnitude(input,1);
-            if (player.isGrounded && verticalSpeed<0) verticalSpeed=-1;
-            verticalSpeed -= 1.62f*Time.deltaTime;
-            Vector3 movement = (player.transform.right*input.x + player.transform.forward*input.y)*2.2f;
-            player.Move((movement+Vector3.up*verticalSpeed)*Time.deltaTime);
+            bool riding = rover && rover.Riding;
+            if (riding)
+            {
+                rover.UpdateView(keys);
+                oxygen.StopThrust();
+                float throttle = keys == null ? 0 : (keys.wKey.isPressed ? 1 : 0) - (keys.sKey.isPressed ? 1 : 0);
+                float steering = keys == null ? 0 : (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0);
+                rover.Drive(throttle,steering,Time.deltaTime,player.transform);
+            }
+            else if (!shipPower || !shipPower.PilotSeated) rig.Tick();
             bool nearDoor = Vector3.Distance(player.transform.position,exitPoint.position)<7;
             if (nearDoor && Keys!=null && Keys.fKey.wasPressedThisFrame) HatchOpen = !HatchOpen;
-            hint.text = "WASD — ДВИЖЕНИЕ    МЫШЬ — ОБЗОР" + (nearDoor ? (HatchOpen?"    F — ЗАКРЫТЬ ЛЮК":"    F — ОТКРЫТЬ ЛЮК") : "") + "    R — ПОВТОРИТЬ";
-            status.text = HatchOpen ? "ЛЮК ОТКРЫТ    •    ОСМОТРИТЕ МЕСТО ПОСАДКИ" : "КОРПУС ГЕРМЕТИЧЕН    •    ОСМОТРИТЕ КОРАБЛЬ";
-            if (player.transform.position.y < -20) { player.enabled=false;player.transform.position=spawn.position+Vector3.up*.1f;player.enabled=true;verticalSpeed=0; }
+            oxygen.InsideCabin = IsInsideCabin();
+            bool interact = keys != null && keys.eKey.wasPressedThisFrame;
+            string powerHint = shipPower && !riding
+                ? shipPower.Interact(player.transform.TransformPoint(player.center),oxygen.InsideCabin,interact,keys) : "";
+            bool powerAction = !string.IsNullOrEmpty(powerHint) && powerHint.StartsWith("E",System.StringComparison.Ordinal);
+            string filterHint = airFilterMission && !riding && (!shipPower || !shipPower.PilotSeated)
+                ? airFilterMission.UpdateInteraction(player.transform.TransformPoint(player.center),oxygen.InsideCabin,
+                    interact && !powerAction)
+                : "";
+            bool refillEnabled = !airFilterMission || airFilterMission.Installed;
+            oxygen.UpdateReserve(oxygen.InsideCabin && !HatchOpen && hatch < .02f,Time.deltaTime,refillEnabled);
+            if (oxygen.Amount <= 0)
+            {
+                if (riding) rover.Exit(player,rig,view);
+                if (shipPower) { shipPower.LeavePilot(); shipPower.ReturnPanel(); }
+                riding = false;
+                rig.Teleport(spawn.position+Vector3.up*.1f);
+                HatchOpen = false;
+                oxygen.ResetReserve(.25f);
+                if (airFilterMission) airFilterMission.ReturnCarriedFilter();
+                oxygenReturnMessageUntil = Time.time+3;
+            }
+            if (!string.IsNullOrEmpty(powerHint) && (string.IsNullOrEmpty(filterHint) || (shipPower && shipPower.PilotSeated))) filterHint = powerHint;
+            if (equipment && !riding && string.IsNullOrEmpty(powerHint) && string.IsNullOrEmpty(filterHint))
+                filterHint = equipment.Interact(player.transform.TransformPoint(player.center),interact);
+            if (riding) filterHint = "WASD — УПРАВЛЕНИЕ    V — КАМЕРА    G — ВЫЙТИ";
+            else if (string.IsNullOrEmpty(filterHint) && rover && rover.IsNear(player.transform.position))
+                filterHint = "G — СЕСТЬ В ЛУНОХОД";
+            hud.Refresh(oxygen,airFilterMission,riding ? view.transform : rig.eye,keys,
+                nearDoor,HatchOpen,refillEnabled,filterHint,exitPoint,shipPower && airFilterMission.Installed ? shipPower.NavigationTarget : riding ? rover.SolarPanel : null,shipPower,equipment);
+            subtitle.text = Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
+            if (player.transform.position.y < -20) rig.Teleport(spawn.position+Vector3.up*.1f);
+        }
+        bool IsInsideCabin()
+        {
+            var breathingPoint = player.transform.TransformPoint(player.center);
+            return oxygenCabin.Contains(visual.InverseTransformPoint(breathingPoint));
         }
         void OnDisable() { Cursor.lockState=CursorLockMode.None;Cursor.visible=true; }
     }

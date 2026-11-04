@@ -54,6 +54,8 @@ namespace MissionMoon.Editor
             camera.gameObject.AddComponent<AudioListener>();camera.allowHDR=true;var data=camera.GetUniversalAdditionalCameraData();data.renderPostProcessing=true;data.volumeLayerMask=1;
             director.view=camera;
             var player=new GameObject("Player • first person").AddComponent<CharacterController>();player.height=1.75f;player.radius=.22f;player.center=new Vector3(0,.875f,0);player.stepOffset=.32f;player.slopeLimit=55;player.skinWidth=.025f;player.enabled=false;director.player=player;
+            var playerRig=player.gameObject.AddComponent<FirstPersonPlayer>();
+            playerRig.eye=new GameObject("CameraPivot - eye height").transform;playerRig.eye.SetParent(player.transform,false);playerRig.eye.localPosition=Vector3.up*1.53f;
             director.warningLight=PointLight("Cabin • warning beacon",new Color(1,.05f,.015f),5,7,visual.transform,director.cockpit.localPosition+Vector3.up*.3f);
             // Marker positions are read in world space, avoiding assumptions about FBX axis nodes.
             director.warningLight.transform.position=director.cockpit.position+Vector3.up*.35f;
@@ -71,6 +73,7 @@ namespace MissionMoon.Editor
             camera.transform.position=ship.transform.position+new Vector3(19,9,-22);camera.transform.LookAt(ship.transform.position+Vector3.up*2.7f);camera.fieldOfView=50;
             var path=Root+"/Scenes/MoonCrash_Intro.unity";
             EditorSceneManager.SaveScene(scene,path);AssetDatabase.SaveAssets();
+            ShipCrashModelBuilder.Build();
             EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene(path,true)}.Concat(EditorBuildSettings.scenes.Where(s=>s.path!=path)).ToArray();
             Selection.activeGameObject=director.gameObject;
             if(SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.LookAt(new Vector3(0,2,0),Quaternion.Euler(18,-35,0),22);
