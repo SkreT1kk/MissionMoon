@@ -10,6 +10,20 @@ namespace MissionMoon
         Mesh bodyWithHand;
         Transform sleeve;
         Mesh sleeveMesh;
+        [SerializeField, Min(.1f)] float throwChargeTime = 1.1f;
+        [SerializeField, Min(0)] float minimumThrowSpeed = 2.5f;
+        [SerializeField, Min(0)] float maximumThrowSpeed = 9f;
+        const float ThrowChargeDelay = .18f;
+        const float TapThrowSpeed = .75f;
+        CarryableItem chargingItem;
+        float throwSeconds;
+        Collider[] ownerColliders;
+        FirstPersonPlayer movement;
+        CharacterController character;
+        readonly RaycastHit[] releaseHits = new RaycastHit[24];
+        public bool IsChargingThrow => chargingItem != null;
+        public bool ShowThrowCharge => IsChargingThrow && throwSeconds >= .12f;
+        public float ThrowCharge01 => IsChargingThrow ? Mathf.Clamp01((throwSeconds-ThrowChargeDelay)/Mathf.Max(.1f,throwChargeTime)) : 0;
         public int Selected { get; private set; }
         public bool Holding => VisibleItem != null;
         CarryableItem[] items;
@@ -23,7 +37,7 @@ namespace MissionMoon
         Transform hand, forearm, upperArm, glove, heldModel;
         CarryableItem displayed;
         bool Available => director && director.InControl && !visual.IsSeated;
-        public CarryableItem VisibleItem => Available && !oxygen.Thrusting ? slots[Selected] : null;
+        public CarryableItem VisibleItem => Available && !director.TabletInUse && !oxygen.Thrusting ? slots[Selected] : null;
 
         void Awake()
         {
@@ -32,6 +46,9 @@ namespace MissionMoon
             power = director.GetComponent<ShipPowerMission>();
             visual = GetComponent<AstronautPlayerVisual>();
             oxygen = GetComponent<OxygenReserve>();
+            movement = GetComponent<FirstPersonPlayer>();
+            character = GetComponent<CharacterController>();
+            ownerColliders = GetComponentsInChildren<Collider>(true);
             items = FindObjectsByType<CarryableItem>(FindObjectsInactive.Include);
         }
 
@@ -76,21 +93,91 @@ namespace MissionMoon
                 if (free>=0) slots[free]=item;
                 else DropItem(item);
             }
-            if (!Available || !Application.isFocused || Keyboard.current==null) return;
+            if (!Available || director.TabletInUse || !Application.isFocused || Keyboard.current==null ||
+                Cursor.lockState!=CursorLockMode.Locked || Time.timeScale<=0)
+            { CancelThrowCharge(); return; }
+            if (chargingItem && chargingItem!=VisibleItem) CancelThrowCharge();
             var keys=Keyboard.current;
             if (keys.digit1Key.wasPressedThisFrame) SelectSlot(0);
             if (keys.digit2Key.wasPressedThisFrame) SelectSlot(1);
             if (keys.digit3Key.wasPressedThisFrame) SelectSlot(2);
-            if (keys.qKey.wasPressedThisFrame) DropSelected();
+            if (keys.escapeKey.wasPressedThisFrame) { CancelThrowCharge(); return; }
+            if (keys.qKey.wasPressedThisFrame) BeginThrowCharge();
+            if (keys.qKey.isPressed) AdvanceThrowCharge(Time.deltaTime);
+            if (keys.qKey.wasReleasedThisFrame) ReleaseThrow();
+            else if (IsChargingThrow && !keys.qKey.isPressed) CancelThrowCharge();
         }
 
         public void SelectSlot(int index)
         {
-            if (index >= 0 && index < slots.Length) Selected=index;
+            if (index >= 0 && index < slots.Length)
+            {
+                if (Selected!=index) CancelThrowCharge();
+                Selected=index;
+            }
         }
+
+        public bool BeginThrowCharge()
+        {
+            CancelThrowCharge();
+            if (!Available || !VisibleItem) return false;
+            chargingItem=VisibleItem;
+            throwSeconds=0;
+            return true;
+        }
+
+        public void AdvanceThrowCharge(float seconds)
+        {
+            if (!chargingItem) return;
+            if (!Available || chargingItem!=VisibleItem) { CancelThrowCharge(); return; }
+            throwSeconds=Mathf.Min(throwSeconds+Mathf.Max(0,seconds),ThrowChargeDelay+Mathf.Max(.1f,throwChargeTime));
+        }
+
+        public void CancelThrowCharge() { chargingItem=null;throwSeconds=0; }
+
+        public bool ReleaseThrow()
+        {
+            if (!chargingItem || chargingItem!=VisibleItem) { CancelThrowCharge();return false; }
+            var item=chargingItem;
+            float charge = ThrowCharge01;
+            float releaseSpeed = Mathf.SmoothStep(TapThrowSpeed, minimumThrowSpeed, throwSeconds / ThrowChargeDelay);
+            CancelThrowCharge();
+
+            var aim=visual.view ? visual.view.transform : transform;
+            Vector3 origin=(movement && movement.eye ? movement.eye.position : transform.position+Vector3.up*1.5f)
+                + transform.right*.20f - Vector3.up*.12f;
+            Vector3 target=aim.position+aim.forward*40;
+            int count=Physics.RaycastNonAlloc(aim.position,aim.forward,releaseHits,40,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            float nearest=40;
+            for(int i=0;i<count;i++)
+                if(!OwnedCollider(releaseHits[i].collider,item) && releaseHits[i].distance<nearest)
+                {nearest=releaseHits[i].distance;target=releaseHits[i].point;}
+            Vector3 direction=(target-origin).normalized;
+            if(direction.sqrMagnitude<.5f) direction=aim.forward;
+            float clearance=.68f;
+            count=Physics.SphereCastNonAlloc(origin,item.ReleaseRadius,direction,releaseHits,clearance,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++)
+                if(!OwnedCollider(releaseHits[i].collider,item)) clearance=Mathf.Min(clearance,Mathf.Max(.03f,releaseHits[i].distance-.03f));
+            Vector3 point=origin+direction*clearance;
+            float speed = Mathf.Lerp(releaseSpeed, Mathf.Max(minimumThrowSpeed, maximumThrowSpeed), charge);
+            Vector3 velocity=(direction+Vector3.up*.07f).normalized*speed + (character ? character.velocity : Vector3.zero);
+            Quaternion rotation=aim.rotation*Quaternion.Euler(item.heldEuler);
+            item.Throw(point,rotation,velocity,ownerColliders);
+            slots[Selected]=null;
+            return true;
+        }
+
+        bool OwnedCollider(Collider candidate,CarryableItem item)
+        {
+            return !candidate || candidate.transform.IsChildOf(transform) || candidate.transform.IsChildOf(item.transform);
+        }
+
+        void OnDisable() { CancelThrowCharge(); }
 
         public void DropSelected()
         {
+            CancelThrowCharge();
             if (!slots[Selected]) return;
             DropItem(slots[Selected]);
             slots[Selected]=null;
@@ -109,7 +196,7 @@ namespace MissionMoon
             }
             if (!nearest) return "";
             int slot=FreeSlot();
-            if (slot<0) return "ИНВЕНТАРЬ ПОЛОН · Q — ПОЛОЖИТЬ ПРЕДМЕТ";
+            if (slot<0) return "ИНВЕНТАРЬ ПОЛОН · Q — БРОСИТЬ ПРЕДМЕТ";
             string prompt="E — ВЗЯТЬ "+nearest.displayName.ToUpperInvariant();
             if (pressed) PickUp(nearest);
             return prompt;
@@ -118,6 +205,7 @@ namespace MissionMoon
         public bool PickUp(CarryableItem item)
         {
             if (!item || item.Stored) return false;
+            CancelThrowCharge();
             int free=FreeSlot();
             if (free<0) return false;
             slots[free]=item;
@@ -141,6 +229,7 @@ namespace MissionMoon
 
         public void ResetInventory()
         {
+            CancelThrowCharge();
             foreach(var item in items) if(item) item.ResetItem();
             for(int i=0;i<slots.Length;i++) slots[i]=null;
             Selected=0;
@@ -187,6 +276,7 @@ namespace MissionMoon
                 Aim(forearm,hand,aim);
                 gripPosition=hand.position-gripRotation*(item.wrist*handScale);
             }
+            if (IsChargingThrow) gripPosition += rotation*new Vector3(.025f,-.025f,-.12f)*ThrowCharge01;
             glove.localScale=Vector3.one*handScale;
             glove.SetPositionAndRotation(gripPosition,gripRotation);
             heldModel.localScale=Vector3.one*scale;

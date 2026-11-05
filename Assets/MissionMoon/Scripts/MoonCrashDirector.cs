@@ -25,6 +25,8 @@ namespace MissionMoon
         ShipPowerMission shipPower;
         RightHandInventory equipment;
         MissionHud hud;
+        SupplyTablet tablet;
+        internal bool TabletInUse { get; private set; }
         float oxygenReturnMessageUntil;
         public float Elapsed { get; private set; }
         public bool InControl { get; private set; }
@@ -42,6 +44,7 @@ namespace MissionMoon
             player.GetComponent<FirstPersonPlayer>().CreateJumpMeter(hint.GetComponentInParent<Canvas>());
             if (!player.TryGetComponent(out oxygen)) oxygen = player.gameObject.AddComponent<OxygenReserve>();
             hud = MissionHud.Create(status);
+            tablet = SupplyTablet.Create(view, status.font);
             rover = FindAnyObjectByType<LunarCargoRover>();
             shipPower = GetComponent<ShipPowerMission>();
             equipment = player.GetComponent<RightHandInventory>();
@@ -65,6 +68,7 @@ namespace MissionMoon
         }
         public void RestartIntro()
         {
+            ResetTablet();
             if (rover)
             {
                 rover.Exit(player,player.GetComponent<FirstPersonPlayer>(),view);
@@ -85,10 +89,16 @@ namespace MissionMoon
         }
         public void Seek(float seconds)
         {
+            ResetTablet();
             if (InControl && shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
             if (InControl && rover) rover.Exit(player,player.GetComponent<FirstPersonPlayer>(),view);
             if (InControl) { InControl = false; player.GetComponent<FirstPersonPlayer>().EndVisual(); if (hud) hud.gameObject.SetActive(false); player.enabled = false; view.transform.SetParent(null); bars.SetActive(true); }
             Elapsed = Mathf.Clamp(seconds, 0, 18); Evaluate(Elapsed);
+        }
+        void ResetTablet()
+        {
+            TabletInUse = false;
+            if (tablet) tablet.ResetView();
         }
         public void SetHatch(bool open) { HatchOpen = open; }
         void Update()
@@ -235,6 +245,11 @@ namespace MissionMoon
             var rig = player.GetComponent<FirstPersonPlayer>();
             oxygen.InsideCabin = IsInsideCabin();
             var keys = Application.isFocused ? Keys : null;
+            bool seated = (rover && rover.Riding) || (shipPower && shipPower.PilotSeated);
+            bool tabletWasOpen = tablet && tablet.IsOpen;
+            TabletInUse = tablet && tablet.ReadInput(keys, keys != null && !seated);
+            if (tabletWasOpen && !tablet.IsOpen && keys != null && !seated) rig.Capture(true);
+            if (TabletInUse) keys = null;
             if (keys != null && keys.gKey.wasPressedThisFrame)
             {
                 if (shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
@@ -251,9 +266,14 @@ namespace MissionMoon
                 float steering = keys == null ? 0 : (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0);
                 rover.Drive(throttle,steering,Time.deltaTime,player.transform);
             }
+            else if (TabletInUse)
+            {
+                rig.CancelJumpCharge();
+                rig.MovePlayer(Vector2.zero, false, Time.deltaTime);
+            }
             else if (!shipPower || !shipPower.PilotSeated) rig.Tick();
             bool nearDoor = Vector3.Distance(player.transform.position,exitPoint.position)<7;
-            if (nearDoor && Keys!=null && Keys.fKey.wasPressedThisFrame) HatchOpen = !HatchOpen;
+            if (nearDoor && keys != null && keys.fKey.wasPressedThisFrame) HatchOpen = !HatchOpen;
             oxygen.InsideCabin = IsInsideCabin();
             bool interact = keys != null && keys.eKey.wasPressedThisFrame;
             string powerHint = shipPower && !riding
@@ -267,6 +287,7 @@ namespace MissionMoon
             oxygen.UpdateReserve(oxygen.InsideCabin && !HatchOpen && hatch < .02f,Time.deltaTime,refillEnabled);
             if (oxygen.Amount <= 0)
             {
+                ResetTablet();
                 if (riding) rover.Exit(player,rig,view);
                 if (shipPower) { shipPower.LeavePilot(); shipPower.ReturnPanel(); }
                 riding = false;
@@ -283,7 +304,7 @@ namespace MissionMoon
             else if (string.IsNullOrEmpty(filterHint) && rover && rover.IsNear(player.transform.position))
                 filterHint = "G — СЕСТЬ В ЛУНОХОД";
             hud.Refresh(oxygen,airFilterMission,riding ? view.transform : rig.eye,keys,
-                nearDoor,HatchOpen,refillEnabled,filterHint,exitPoint,shipPower && airFilterMission.Installed ? shipPower.NavigationTarget : riding ? rover.SolarPanel : null,shipPower,equipment);
+                nearDoor && !TabletInUse,HatchOpen,refillEnabled,TabletInUse ? "" : filterHint,exitPoint,shipPower && airFilterMission.Installed ? shipPower.NavigationTarget : riding ? rover.SolarPanel : null,shipPower,equipment);
             subtitle.text = Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
             if (player.transform.position.y < -20) rig.Teleport(spawn.position+Vector3.up*.1f);
         }
