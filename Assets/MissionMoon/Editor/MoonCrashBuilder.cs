@@ -141,12 +141,7 @@ namespace MissionMoon.Editor
         }
         static void CreateRocks()
         {
-            var root=new GameObject("Moon • scattered rocks");UnityEngine.Random.InitState(831);
-            for(int i=0;i<180;i++)
-            {
-                float x=UnityEngine.Random.Range(-190f,190),z=UnityEngine.Random.Range(-190f,190);if(new Vector2(x,z).magnitude<20)continue;
-                var go=GameObject.CreatePrimitive(PrimitiveType.Sphere);go.name="Basalt "+i;go.transform.SetParent(root.transform);float s=UnityEngine.Random.Range(.3f,2.8f);go.transform.position=new Vector3(x,Height(x,z)+s*.25f,z);go.transform.localScale=new Vector3(s,s*UnityEngine.Random.Range(.5f,1),s*.8f);go.transform.rotation=UnityEngine.Random.rotation;go.GetComponent<Renderer>().sharedMaterial=rock;
-            }
+            LunarRockBuilder.CreateScatter(Height);
         }
         static void CreateStars()
         {

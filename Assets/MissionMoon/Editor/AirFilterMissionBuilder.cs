@@ -159,6 +159,7 @@ namespace MissionMoon.Editor
                 stone.localRotation = Quaternion.Euler(side*12,side*14,side*9);
                 var collision = stone.gameObject.AddComponent<MeshCollider>();
                 collision.sharedMesh = stone.GetComponent<MeshFilter>().sharedMesh;
+                LunarRockBuilder.ApplyQuestVisual(stone.gameObject);
             }
             var jammed = new GameObject("Filter trapped pose").transform;
             jammed.SetParent(root.transform,false);

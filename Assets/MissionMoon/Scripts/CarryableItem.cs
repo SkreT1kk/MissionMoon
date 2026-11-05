@@ -21,6 +21,10 @@ namespace MissionMoon
         Rigidbody body;
         Collider collision;
         Transform worldParent;
+        Collider[] ignoredOwners;
+        float restoreCollisionAt;
+        float releaseRadius = .12f;
+        public float ReleaseRadius => releaseRadius;
 
         void Awake()
         {
@@ -29,10 +33,12 @@ namespace MissionMoon
             worldParent = transform.parent;
             body = GetComponent<Rigidbody>();
             collision = GetComponent<Collider>();
+            if (collision) releaseRadius = Mathf.Clamp(collision.bounds.extents.magnitude,.06f,.25f);
         }
 
         public void Store(Transform inventory)
         {
+            RestoreOwnerCollisions();
             Stored = true;
             if (body)
             {
@@ -41,6 +47,7 @@ namespace MissionMoon
                     body.linearVelocity = Vector3.zero;
                     body.angularVelocity = Vector3.zero;
                 }
+                body.collisionDetectionMode = CollisionDetectionMode.Discrete;
                 body.isKinematic = true;
             }
             if (collision) collision.enabled = false;
@@ -50,6 +57,7 @@ namespace MissionMoon
 
         public void Drop(Vector3 position)
         {
+            RestoreOwnerCollisions();
             Stored = false;
             transform.SetParent(worldParent,true);
             transform.SetPositionAndRotation(position,Quaternion.identity);
@@ -58,8 +66,46 @@ namespace MissionMoon
             if (body) body.isKinematic = false;
         }
 
+        public void Throw(Vector3 center, Quaternion rotation, Vector3 velocity, Collider[] ownerColliders)
+        {
+            Drop(center);
+            transform.rotation = rotation;
+            if (!body) body = gameObject.AddComponent<Rigidbody>();
+            if (!collision) collision = GetComponent<Collider>();
+            if (collision)
+            {
+                Physics.SyncTransforms();
+                transform.position += center - collision.bounds.center;
+            }
+            body.useGravity = false; // FixedUpdate applies the same lunar gravity as normal drops.
+            body.isKinematic = false;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            body.linearVelocity = velocity;
+            body.angularVelocity = rotation * new Vector3(2.3f,1.1f,.7f);
+            body.WakeUp();
+            if (collision && ownerColliders != null)
+            {
+                ignoredOwners = ownerColliders;
+                foreach (var owner in ignoredOwners)
+                    if (owner && owner != collision) Physics.IgnoreCollision(collision,owner,true);
+                restoreCollisionAt = Time.time + .25f;
+            }
+        }
+
+        void RestoreOwnerCollisions()
+        {
+            if (collision && ignoredOwners != null)
+                foreach (var owner in ignoredOwners)
+                    if (owner && owner != collision) Physics.IgnoreCollision(collision,owner,false);
+            ignoredOwners = null;
+        }
+
+        void OnDisable() { RestoreOwnerCollisions(); }
+
         public void ResetItem()
         {
+            RestoreOwnerCollisions();
             Stored = false;
             transform.SetParent(worldParent,true);
             transform.SetPositionAndRotation(originalPosition,originalRotation);
@@ -72,12 +118,14 @@ namespace MissionMoon
                     body.linearVelocity = Vector3.zero;
                     body.angularVelocity = Vector3.zero;
                 }
+                body.collisionDetectionMode = CollisionDetectionMode.Discrete;
                 body.isKinematic = true;
             }
         }
 
         void FixedUpdate()
         {
+            if (ignoredOwners != null && Time.time >= restoreCollisionAt) RestoreOwnerCollisions();
             if (body && !body.isKinematic && !body.IsSleeping())
                 body.AddForce(Vector3.down*1.62f,ForceMode.Acceleration);
         }

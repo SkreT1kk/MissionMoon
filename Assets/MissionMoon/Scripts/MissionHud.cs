@@ -17,13 +17,17 @@ namespace MissionMoon
 
         [SerializeField] TMP_FontAsset font;
         [SerializeField] Texture2D ringTexture;
-        [SerializeField] Sprite ringSprite;
+        [SerializeField] Sprite ringSprite, idleRingSprite, selectedRingSprite;
         [SerializeField] TextMeshProUGUI missionTitle, objective, oxygenValue, oxygenState, heading, action, hatchKey;
         [SerializeField] RectTransform oxygenFill, filterIcon, solarIcon;
         [SerializeField] TextMeshProUGUI capsuleMarker;
         [SerializeField] UnityEngine.UI.Image[] rings = new UnityEngine.UI.Image[3];
         bool ownsRing;
         int selectedSlot;
+        RectTransform throwMeter;
+        UnityEngine.UI.Image throwFill, aimDot;
+        GameObject throwReady;
+        RightHandInventory throwInventory;
         [SerializeField] TextMeshProUGUI[] itemNames = new TextMeshProUGUI[3];
         [field: SerializeField] public AstronautStatusGraphic BodyStatus { get; private set; }
 
@@ -38,10 +42,9 @@ namespace MissionMoon
             var parent = oxygenFill.parent;
             var shell = parent.Find("Tank shell");
             var cap = parent.Find("Tank cap");
-            var interior = parent.Find("Tank interior");
-            if (!shell || !cap || !interior) return false;
+            if (!shell || !cap) return false;
             bool changed = false;
-            var layers = new[] { shell, cap, interior, oxygenFill };
+            var layers = new[] { shell, cap, oxygenFill };
             for (int i = 0; i < layers.Length; i++)
             {
                 if (layers[i].GetSiblingIndex() == i) continue;
@@ -55,7 +58,14 @@ namespace MissionMoon
         {
             var canvas = style.GetComponentInParent<Canvas>();
             var existing = canvas.GetComponentInChildren<MissionHud>(true);
-            if (existing) return existing;
+            if (existing)
+            {
+                if (!existing.selectedRingSprite || existing.oxygenFill.parent.Find("Tank interior") ||
+                    existing.oxygenFill.GetComponent<UnityEngine.UI.Image>().type != UnityEngine.UI.Image.Type.Filled)
+                    existing.ApplyHudStyle();
+                existing.EnsureThrowMeter();
+                return existing;
+            }
             var go = new GameObject("Mission HUD", typeof(RectTransform), typeof(MissionHud));
             var root = (RectTransform)go.transform;
             root.SetParent(canvas.transform, false);
@@ -95,10 +105,7 @@ namespace MissionMoon
 
             Image("Tank shell", BottomRight, -100, 108, 47, 99, Muted);
             Image("Tank cap", BottomRight, -100, 163, 18, 11, Muted);
-            Image("Tank interior", BottomRight, -100, 108, 41, 93, Ink);
             oxygenFill = Image("Tank fill", BottomRight, -100, 63, 35, 90, Amber).rectTransform;
-            oxygenFill.pivot = new Vector2(.5f, 0);
-            oxygenFill.anchoredPosition = new Vector2(-100, 63);
             Label("Oxygen title", "КИСЛОРОД", BottomRight, -249, 148, 206, 28, 20, Muted, TextAlignmentOptions.Right);
             oxygenValue = Label("Oxygen value", "100%", BottomRight, -252, 109, 212, 54, 49, White, TextAlignmentOptions.Right);
             oxygenState = Label("Suit status", "ЗАПАС СКАФАНДРА", BottomRight, -315, 66, 338, 27, 17, Muted, TextAlignmentOptions.Right);
@@ -109,7 +116,7 @@ namespace MissionMoon
             bodyRect.anchorMin = bodyRect.anchorMax = Vector2.zero;
             bodyRect.pivot = Vector2.zero;
             bodyRect.anchoredPosition = new Vector2(76, 46);
-            bodyRect.sizeDelta = new Vector2(105, 210);
+            bodyRect.sizeDelta = new Vector2(120, 240);
             BodyStatus = bodyStatus.GetComponent<AstronautStatusGraphic>();
             BodyStatus.raycastTarget = false;
 
@@ -145,10 +152,145 @@ namespace MissionMoon
             Image("Heading index", TopCenter, 0, -44, 3, 14, Amber);
             heading = Label("Heading", "", TopCenter, 0, -68, 110, 24, 18, White, TextAlignmentOptions.Center);
             capsuleMarker = Label("Capsule bearing", "", TopCenter, 0, -26, 130, 24, 16, Amber, TextAlignmentOptions.Center);
-            Label("Controls", "SHIFT  Струя\nПРОБЕЛ  Заряд прыжка", TopLeft, 196, -110, 240, 67, 21, White, TextAlignmentOptions.Left);
+            Label("Controls", "", TopLeft, 196, -110, 240, 67, 21, White, TextAlignmentOptions.Left);
             hatchKey = Label("Hatch control", "", TopLeft, 196, -50, 240, 30, 21, Amber, TextAlignmentOptions.Left);
             action = Label("Interaction", "", new Vector2(.5f, .5f), 0, -100, 600, 42, 26, White, TextAlignmentOptions.Center);
-            SelectSlot(0);
+            ApplyHudStyle();
+            EnsureThrowMeter();
+        }
+
+        public void ApplyHudStyle()
+        {
+            idleRingSprite = Resources.Load<Sprite>("ThrowReticle/Track");
+            selectedRingSprite = Resources.Load<Sprite>("ThrowReticle/Fill");
+            var tankShellSprite = Resources.Load<Sprite>("ThrowReticle/TankShell");
+            var tankValveSprite = Resources.Load<Sprite>("ThrowReticle/TankValve");
+            var tankLevelSprite = Resources.Load<Sprite>("ThrowReticle/TankLevel");
+            foreach (var image in GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            {
+                switch (image.name)
+                {
+                    case "Mission ring":
+                        image.sprite = selectedRingSprite;
+                        image.color = Color.white;
+                        image.rectTransform.sizeDelta = new Vector2(72, 72);
+                        break;
+                    case "Tank shell":
+                        image.sprite = tankShellSprite;
+                        image.color = Color.white;
+                        Place(image.rectTransform, BottomRight, -100, 113, 64, 112);
+                        break;
+                    case "Tank cap":
+                        image.sprite = tankValveSprite;
+                        image.color = Color.white;
+                        Place(image.rectTransform, BottomRight, -100, 181, 42, 32);
+                        break;
+                    case "Tank interior":
+                        image.enabled = false;
+                        break;
+                    case "Tank fill":
+                        image.sprite = tankLevelSprite;
+                        image.type = UnityEngine.UI.Image.Type.Filled;
+                        image.fillMethod = UnityEngine.UI.Image.FillMethod.Vertical;
+                        image.fillOrigin = (int)UnityEngine.UI.Image.OriginVertical.Bottom;
+                        image.fillAmount = 1f;
+                        image.color = Amber;
+                        image.rectTransform.pivot = new Vector2(.5f, .5f);
+                        Place(image.rectTransform, BottomRight, -100, 112, 50, 96);
+                        break;
+                }
+            }
+
+            foreach (var label in GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                switch (label.name)
+                {
+                    case "Controls":
+                        PlaceTopLabel(label, TopLeft, 76, -83, 312, 110);
+                        label.fontSize = 20;
+                        label.text = "<color=#FFB24D>SHIFT</color>  Струя\n"
+                            + "<color=#FFB24D>ПРОБЕЛ</color>  Заряд прыжка\n"
+                            + "<color=#FFB24D>Q</color>  Бросок с зарядом\n"
+                            + "<color=#FFB24D>TAB</color>  Планшет";
+                        break;
+                    case "Hatch control":
+                        PlaceTopLabel(label, TopLeft, 76, -42, 312, 30);
+                        break;
+                    case "Mission title":
+                        PlaceTopLabel(label, Vector2.one, -379, -43, 326, 29);
+                        break;
+                    case "Current step":
+                        PlaceTopLabel(label, Vector2.one, -379, -79, 326, 72);
+                        break;
+                    case "Oxygen title":
+                        Place(label.rectTransform, BottomRight, -249, 158, 206, 26);
+                        break;
+                    case "Oxygen value":
+                        Place(label.rectTransform, BottomRight, -252, 111, 212, 53);
+                        break;
+                    case "Suit status":
+                        Place(label.rectTransform, BottomRight, -315, 67, 338, 24);
+                        break;
+                    case "Interaction":
+                        label.rectTransform.sizeDelta = new Vector2(720, 60);
+                        break;
+                }
+            }
+
+            for (int i = 0; i < rings.Length; i++)
+            {
+                rings[i].rectTransform.sizeDelta = new Vector2(98, 98);
+                var label = itemNames[i];
+                label.rectTransform.sizeDelta = new Vector2(104, 20);
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Ellipsis;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 11;
+                label.fontSizeMax = 14;
+            }
+            SelectSlot(selectedSlot);
+        }
+
+        static void PlaceTopLabel(TextMeshProUGUI label, Vector2 anchor, float x, float y, float width, float height)
+        {
+            label.rectTransform.pivot = TopLeft;
+            Place(label.rectTransform, anchor, x, y, width, height);
+            label.alignment = TextAlignmentOptions.TopLeft;
+        }
+
+        void EnsureThrowMeter()
+        {
+            if (throwMeter) return;
+            const float ringSize = 112f;
+            var center = new Vector2(.5f, .5f);
+            aimDot = Image("Throw aim dot", center, 0, 0, 4, 4, White);
+            var trackSprite = Resources.Load<Sprite>("ThrowReticle/Track");
+            var fillSprite = Resources.Load<Sprite>("ThrowReticle/Fill");
+            throwMeter = Image("Throw charge ring", center, 0, 0, ringSize, ringSize, Color.white, trackSprite).rectTransform;
+
+            var fill = FirstPersonPlayer.MakeMeterImage("Throw strength", throwMeter, Color.white);
+            Place(fill, center, 0, 0, ringSize, ringSize);
+            throwFill = fill.GetComponent<UnityEngine.UI.Image>();
+            throwFill.sprite = fillSprite;
+            throwFill.type = UnityEngine.UI.Image.Type.Filled;
+            throwFill.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+            throwFill.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+            throwFill.fillClockwise = true;
+            throwFill.fillAmount = 0;
+
+            throwReady = new GameObject("Throw ready marks", typeof(RectTransform));
+            throwReady.transform.SetParent(throwMeter, false);
+            var markColor = new Color32(255, 186, 103, 255);
+            foreach (var direction in new[] { Vector2.up, Vector2.right, Vector2.down, Vector2.left })
+            {
+                var mark = FirstPersonPlayer.MakeMeterImage("Ready tick", throwReady.transform, markColor);
+                Vector2 offset = direction * (ringSize * .46f);
+                bool horizontal = direction.x != 0;
+                Place(mark, center, offset.x, offset.y, horizontal ? 5 : 2, horizontal ? 2 : 5);
+            }
+            throwReady.SetActive(false);
+            throwMeter.gameObject.SetActive(false);
+            aimDot.gameObject.SetActive(false);
         }
 
         public void Refresh(OxygenReserve oxygen, AirFilterMission mission, Transform eye, Keyboard keys,
@@ -160,15 +302,17 @@ namespace MissionMoon
                 if (keys.digit2Key.wasPressedThisFrame) SelectSlot(1);
                 if (keys.digit3Key.wasPressedThisFrame) SelectSlot(2);
             }
+            throwInventory=equipment;
             if (equipment)
             {
                 SelectSlot(equipment.Selected);
                 for(int i=0;i<itemNames.Length;i++) itemNames[i].text = equipment.SlotName(i);
             }
             float fraction = Mathf.Clamp01(oxygen.Amount / oxygen.capacity);
-            oxygenFill.sizeDelta = new Vector2(35, 90 * fraction);
             var reserveColor = fraction < .2f ? (Color)new Color32(255, 99, 85, 255) : Amber;
-            oxygenFill.GetComponent<UnityEngine.UI.Image>().color = reserveColor;
+            var gauge = oxygenFill.GetComponent<UnityEngine.UI.Image>();
+            gauge.fillAmount = fraction;
+            gauge.color = reserveColor;
             oxygenValue.color = fraction < .2f ? reserveColor : White;
             oxygenValue.SetText("{0:0}%", fraction * 100);
             oxygenState.text = oxygen.Thrusting ? "СТРУЯ · РАСХОД O2" :
@@ -195,11 +339,29 @@ namespace MissionMoon
             }
         }
 
+        void LateUpdate()
+        {
+            if (!throwMeter) return;
+            bool show=throwInventory && throwInventory.ShowThrowCharge;
+            throwMeter.gameObject.SetActive(show);
+            aimDot.gameObject.SetActive(throwInventory && throwInventory.Holding);
+            if (action) action.gameObject.SetActive(!show);
+            if (!show) return;
+            float amount = throwInventory.ThrowCharge01;
+            bool full = Mathf.Approximately(amount, 1f);
+            throwFill.fillAmount = full ? 1f : amount;
+            throwReady.SetActive(full);
+        }
+
         public void SelectSlot(int index)
         {
             selectedSlot = index;
             for (int i = 0; i < rings.Length; i++)
-                rings[i].color = i == selectedSlot ? Amber : Muted;
+            {
+                bool selected = i == selectedSlot;
+                rings[i].sprite = selected ? selectedRingSprite : idleRingSprite;
+                rings[i].color = Color.white;
+            }
         }
 
         UnityEngine.UI.Image Image(string name, Vector2 anchor, float x, float y, float width, float height, Color color, Sprite sprite = null)

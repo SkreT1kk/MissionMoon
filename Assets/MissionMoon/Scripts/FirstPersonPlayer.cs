@@ -50,7 +50,7 @@ namespace MissionMoon
             var visual = GetComponent<AstronautPlayerVisual>();
             if (visual) visual.End();
         }
-        void Capture(bool value)
+        internal void Capture(bool value)
         {
             captured=value;Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;
             if (!value) CancelJumpCharge();
@@ -81,7 +81,7 @@ namespace MissionMoon
             return rect;
         }
 
-        void CancelJumpCharge()
+        internal void CancelJumpCharge()
         {
             chargingJump = false;
             jumpChargeSeconds = 0;
