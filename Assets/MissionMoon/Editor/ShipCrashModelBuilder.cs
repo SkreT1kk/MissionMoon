@@ -16,7 +16,7 @@ namespace MissionMoon.Editor
         public static void Build()
         {
             if (EditorApplication.isPlaying) throw new InvalidOperationException("Stop Play Mode before updating the ship.");
-            var d = UnityEngine.Object.FindFirstObjectByType<MoonCrashDirector>();
+            var d = UnityEngine.Object.FindAnyObjectByType<MoonCrashDirector>();
             if (!d || !d.visual) throw new InvalidOperationException("Open MoonCrash_Intro first.");
             var scene = d.gameObject.scene;
             EditorSceneManager.SaveScene(scene);
@@ -170,7 +170,7 @@ namespace MissionMoon.Editor
 
         public static void RefreshVariants()
         {
-            var d=UnityEngine.Object.FindFirstObjectByType<MoonCrashDirector>();
+            var d=UnityEngine.Object.FindAnyObjectByType<MoonCrashDirector>();
             SaveVariant(d,d.crashStates,"LunarHabitat_Flight",0,0);
             SaveVariant(d,d.crashStates,"LunarHabitat_Landing",1,0);
             SaveVariant(d,d.crashStates,"LunarHabitat_Crashed",1,1);
