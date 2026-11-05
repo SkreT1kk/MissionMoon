@@ -10,26 +10,55 @@ namespace MissionMoon
         static readonly Color Ink = new Color32(15, 19, 25, 235);
         static readonly Color White = new Color32(247, 244, 236, 255);
         static readonly Color Muted = new Color32(210, 213, 218, 255);
-        static readonly Vector2 BottomLeft = Vector2.zero;
+        static readonly Vector2 TopLeft = new Vector2(0, 1);
         static readonly Vector2 BottomCenter = new Vector2(.5f, 0);
         static readonly Vector2 TopCenter = new Vector2(.5f, 1);
         static readonly Vector2 BottomRight = new Vector2(1, 0);
 
-        TMP_FontAsset font;
-        Texture2D ringTexture;
-        Sprite ringSprite;
-        TextMeshProUGUI missionTitle, objective, oxygenValue, oxygenState, heading, action, hatchKey;
-        RectTransform oxygenFill, filterIcon, solarIcon;
-        TextMeshProUGUI capsuleMarker;
-        UnityEngine.UI.Image[] rings = new UnityEngine.UI.Image[3];
+        [SerializeField] TMP_FontAsset font;
+        [SerializeField] Texture2D ringTexture;
+        [SerializeField] Sprite ringSprite;
+        [SerializeField] TextMeshProUGUI missionTitle, objective, oxygenValue, oxygenState, heading, action, hatchKey;
+        [SerializeField] RectTransform oxygenFill, filterIcon, solarIcon;
+        [SerializeField] TextMeshProUGUI capsuleMarker;
+        [SerializeField] UnityEngine.UI.Image[] rings = new UnityEngine.UI.Image[3];
+        bool ownsRing;
         int selectedSlot;
-        readonly TextMeshProUGUI[] itemNames = new TextMeshProUGUI[3];
+        [SerializeField] TextMeshProUGUI[] itemNames = new TextMeshProUGUI[3];
+        [field: SerializeField] public AstronautStatusGraphic BodyStatus { get; private set; }
+
+        public Texture2D RingTexture => ringTexture;
+        public Sprite RingSprite => ringSprite;
+
+        void Awake() => RestoreOxygenFillOrder();
+
+        public bool RestoreOxygenFillOrder()
+        {
+            if (!oxygenFill) return false;
+            var parent = oxygenFill.parent;
+            var shell = parent.Find("Tank shell");
+            var cap = parent.Find("Tank cap");
+            var interior = parent.Find("Tank interior");
+            if (!shell || !cap || !interior) return false;
+            bool changed = false;
+            var layers = new[] { shell, cap, interior, oxygenFill };
+            for (int i = 0; i < layers.Length; i++)
+            {
+                if (layers[i].GetSiblingIndex() == i) continue;
+                layers[i].SetSiblingIndex(i);
+                changed = true;
+            }
+            return changed;
+        }
 
         public static MissionHud Create(TextMeshProUGUI style)
         {
+            var canvas = style.GetComponentInParent<Canvas>();
+            var existing = canvas.GetComponentInChildren<MissionHud>(true);
+            if (existing) return existing;
             var go = new GameObject("Mission HUD", typeof(RectTransform), typeof(MissionHud));
             var root = (RectTransform)go.transform;
-            root.SetParent(style.GetComponentInParent<Canvas>().transform, false);
+            root.SetParent(canvas.transform, false);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.sizeDelta = Vector2.zero;
@@ -57,21 +86,32 @@ namespace MissionMoon
             ringTexture.SetPixels32(pixels);
             ringTexture.Apply(false, true);
             ringSprite = Sprite.Create(ringTexture, new Rect(0, 0, size, size), Vector2.one * .5f);
+            ownsRing = Application.isPlaying;
 
             Image("Mission ring", Vector2.one, -423, -70, 60, 60, Amber, ringSprite);
             Label("Mission number", "01", Vector2.one, -423, -70, 60, 40, 24, White, TextAlignmentOptions.Center);
             missionTitle = Label("Mission title", "ВОССТАНОВИТЬ ВОЗДУХ", Vector2.one, -225, -54, 320, 30, 20, White, TextAlignmentOptions.Left);
             objective = Label("Current step", "", Vector2.one, -225, -88, 320, 44, 18, Muted, TextAlignmentOptions.Left);
 
-            Image("Tank shell", BottomLeft, 76, 108, 47, 99, Muted);
-            Image("Tank cap", BottomLeft, 76, 163, 18, 11, Muted);
-            Image("Tank interior", BottomLeft, 76, 108, 41, 93, Ink);
-            oxygenFill = Image("Tank fill", BottomLeft, 76, 63, 35, 90, Amber).rectTransform;
+            Image("Tank shell", BottomRight, -100, 108, 47, 99, Muted);
+            Image("Tank cap", BottomRight, -100, 163, 18, 11, Muted);
+            Image("Tank interior", BottomRight, -100, 108, 41, 93, Ink);
+            oxygenFill = Image("Tank fill", BottomRight, -100, 63, 35, 90, Amber).rectTransform;
             oxygenFill.pivot = new Vector2(.5f, 0);
-            oxygenFill.anchoredPosition = new Vector2(76, 63);
-            Label("Oxygen title", "КИСЛОРОД", BottomLeft, 212, 148, 206, 28, 20, Muted, TextAlignmentOptions.Left);
-            oxygenValue = Label("Oxygen value", "", BottomLeft, 215, 109, 212, 54, 49, White, TextAlignmentOptions.Left);
-            oxygenState = Label("Suit status", "", BottomLeft, 278, 66, 338, 27, 17, Muted, TextAlignmentOptions.Left);
+            oxygenFill.anchoredPosition = new Vector2(-100, 63);
+            Label("Oxygen title", "КИСЛОРОД", BottomRight, -249, 148, 206, 28, 20, Muted, TextAlignmentOptions.Right);
+            oxygenValue = Label("Oxygen value", "100%", BottomRight, -252, 109, 212, 54, 49, White, TextAlignmentOptions.Right);
+            oxygenState = Label("Suit status", "ЗАПАС СКАФАНДРА", BottomRight, -315, 66, 338, 27, 17, Muted, TextAlignmentOptions.Right);
+
+            var bodyStatus = new GameObject("Astronaut body status", typeof(RectTransform), typeof(AstronautStatusGraphic));
+            var bodyRect = (RectTransform)bodyStatus.transform;
+            bodyRect.SetParent(transform, false);
+            bodyRect.anchorMin = bodyRect.anchorMax = Vector2.zero;
+            bodyRect.pivot = Vector2.zero;
+            bodyRect.anchoredPosition = new Vector2(76, 46);
+            bodyRect.sizeDelta = new Vector2(105, 210);
+            BodyStatus = bodyStatus.GetComponent<AstronautStatusGraphic>();
+            BodyStatus.raycastTarget = false;
 
             for (int i = 0; i < rings.Length; i++)
             {
@@ -105,8 +145,8 @@ namespace MissionMoon
             Image("Heading index", TopCenter, 0, -44, 3, 14, Amber);
             heading = Label("Heading", "", TopCenter, 0, -68, 110, 24, 18, White, TextAlignmentOptions.Center);
             capsuleMarker = Label("Capsule bearing", "", TopCenter, 0, -26, 130, 24, 16, Amber, TextAlignmentOptions.Center);
-            Label("Controls", "SHIFT  Струя\nПРОБЕЛ  Заряд прыжка", BottomRight, -166, 82, 240, 67, 21, White, TextAlignmentOptions.Right);
-            hatchKey = Label("Hatch control", "", BottomRight, -166, 142, 240, 30, 21, Amber, TextAlignmentOptions.Right);
+            Label("Controls", "SHIFT  Струя\nПРОБЕЛ  Заряд прыжка", TopLeft, 196, -110, 240, 67, 21, White, TextAlignmentOptions.Left);
+            hatchKey = Label("Hatch control", "", TopLeft, 196, -50, 240, 30, 21, Amber, TextAlignmentOptions.Left);
             action = Label("Interaction", "", new Vector2(.5f, .5f), 0, -100, 600, 42, 26, White, TextAlignmentOptions.Center);
             SelectSlot(0);
         }
@@ -131,8 +171,8 @@ namespace MissionMoon
             oxygenFill.GetComponent<UnityEngine.UI.Image>().color = reserveColor;
             oxygenValue.color = fraction < .2f ? reserveColor : White;
             oxygenValue.SetText("{0:0}%", fraction * 100);
-            oxygenState.text = oxygen.Thrusting ? "СТРУЯ · РАСХОД O₂" :
-                oxygen.Pressurized ? (refillEnabled ? "ПОПОЛНЕНИЕ O₂" : "ПОПОЛНЕНИЕ НЕДОСТУПНО") : "ЗАПАС СКАФАНДРА";
+            oxygenState.text = oxygen.Thrusting ? "СТРУЯ · РАСХОД O2" :
+                oxygen.Pressurized ? (refillEnabled ? "ПОПОЛНЕНИЕ O2" : "ПОПОЛНЕНИЕ НЕДОСТУПНО") : "ЗАПАС СКАФАНДРА";
             missionTitle.text = power && mission && mission.Installed ? (power.EngineChecked ? "ПРОВЕРИТЬ ДВИГАТЕЛЬ" : "ВОССТАНОВИТЬ ПИТАНИЕ") : "ВОССТАНОВИТЬ ВОЗДУХ";
             objective.text = power && mission && mission.Installed ? power.Goal : mission ? mission.HudStep(hatchOpen) : "";
             solarIcon.gameObject.SetActive(power && power.Carrying);
@@ -199,6 +239,7 @@ namespace MissionMoon
 
         void OnDestroy()
         {
+            if (!ownsRing || !Application.isPlaying) return;
             if (ringSprite) Destroy(ringSprite);
             if (ringTexture) Destroy(ringTexture);
         }

@@ -26,7 +26,7 @@ namespace MissionMoon
             oxygen = GetComponent<OxygenReserve>();
             playerCollider = GetComponent<CharacterController>();
             visual = GetComponent<AstronautPlayerVisual>();
-            filterMission = FindFirstObjectByType<AirFilterMission>();
+            filterMission = FindAnyObjectByType<AirFilterMission>();
             if (!visual || !visual.body || !particleMaterial) return;
             foreach (var bone in visual.body.bones)
             {

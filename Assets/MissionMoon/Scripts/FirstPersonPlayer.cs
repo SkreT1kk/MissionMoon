@@ -20,7 +20,7 @@ namespace MissionMoon
         bool captured;
         bool chargingJump;
         float jumpChargeSeconds;
-        RectTransform jumpMeter, jumpFill;
+        [SerializeField] RectTransform jumpMeter, jumpFill;
         AstronautPlayerVisual astronaut;
         CharacterController Controller => GetComponent<CharacterController>();
 

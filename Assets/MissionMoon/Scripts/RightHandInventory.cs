@@ -32,7 +32,7 @@ namespace MissionMoon
             power = director.GetComponent<ShipPowerMission>();
             visual = GetComponent<AstronautPlayerVisual>();
             oxygen = GetComponent<OxygenReserve>();
-            items = FindObjectsByType<CarryableItem>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+            items = FindObjectsByType<CarryableItem>(FindObjectsInactive.Include);
         }
 
         void Start()

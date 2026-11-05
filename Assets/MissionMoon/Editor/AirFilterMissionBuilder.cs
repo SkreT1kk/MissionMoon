@@ -16,7 +16,7 @@ namespace MissionMoon.Editor
         public static void Install()
         {
             if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play Mode before installing the mission.");
-            var director = UnityEngine.Object.FindFirstObjectByType<MoonCrashDirector>();
+            var director = UnityEngine.Object.FindAnyObjectByType<MoonCrashDirector>();
             if (!director) throw new InvalidOperationException("Open the MoonCrash intro scene.");
             if (director.airFilterMission) return;
             var ground = GameObject.Find("Moon • crater field");
