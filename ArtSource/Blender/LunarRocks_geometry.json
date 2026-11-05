@@ -1,0 +1,102 @@
+[
+  {
+    "name": "MM_Basalt_A",
+    "resource": "stone",
+    "lod_triangles": [
+      2070,
+      992,
+      414
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_Basalt_B",
+    "resource": "stone",
+    "lod_triangles": [
+      1548,
+      742,
+      308
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_Basalt_C",
+    "resource": "stone",
+    "lod_triangles": [
+      2068,
+      992,
+      412
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_Basalt_D",
+    "resource": "stone",
+    "lod_triangles": [
+      1032,
+      878,
+      340
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_Basalt_E",
+    "resource": "stone",
+    "lod_triangles": [
+      2040,
+      978,
+      408
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_Basalt_F",
+    "resource": "stone",
+    "lod_triangles": [
+      868,
+      804,
+      342
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_IronOre_A",
+    "resource": "iron",
+    "lod_triangles": [
+      1824,
+      874,
+      364
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_IronOre_B",
+    "resource": "iron",
+    "lod_triangles": [
+      2154,
+      1032,
+      430
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_IronOre_C",
+    "resource": "iron",
+    "lod_triangles": [
+      960,
+      922,
+      380
+    ],
+    "nonmanifold_edges": 0
+  },
+  {
+    "name": "MM_IronOre_D",
+    "resource": "iron",
+    "lod_triangles": [
+      1684,
+      808,
+      336
+    ],
+    "nonmanifold_edges": 0
+  }
+]
