@@ -315,7 +315,11 @@ namespace MissionMoon
             gauge.color = reserveColor;
             oxygenValue.color = fraction < .2f ? reserveColor : White;
             oxygenValue.SetText("{0:0}%", fraction * 100);
-            oxygenState.text = oxygen.Thrusting ? "СТРУЯ · РАСХОД O2" :
+            if (BodyStatus)
+                BodyStatus.color = oxygen.SuitLeak
+                    ? Color.Lerp(Color.white, new Color(1f, .12f, .08f), Mathf.PingPong(Time.time * 3f, 1f))
+                    : Color.white;
+            oxygenState.text = oxygen.SuitLeak && !oxygen.Pressurized ? "АВАРИЯ · УТЕЧКА O2" : oxygen.Thrusting ? "СТРУЯ · РАСХОД O2" :
                 oxygen.Pressurized ? (refillEnabled ? "ПОПОЛНЕНИЕ O2" : "ПОПОЛНЕНИЕ НЕДОСТУПНО") : "ЗАПАС СКАФАНДРА";
             missionTitle.text = power && mission && mission.Installed ? (power.EngineChecked ? "ПРОВЕРИТЬ ДВИГАТЕЛЬ" : "ВОССТАНОВИТЬ ПИТАНИЕ") : "ВОССТАНОВИТЬ ВОЗДУХ";
             objective.text = power && mission && mission.Installed ? power.Goal : mission ? mission.HudStep(hatchOpen) : "";

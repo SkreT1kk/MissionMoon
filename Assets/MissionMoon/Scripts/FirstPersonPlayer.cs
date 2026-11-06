@@ -13,7 +13,12 @@ namespace MissionMoon
         [Min(0)] public float chargedJumpHeight = 3.6f;
         [Min(.05f)] public float jumpChargeTime = 1.15f;
         public float sensitivity = .095f;
+        const float LegInjuryDrop = 18f;
+        const float InjuredWalkMultiplier = .3f;
         float yaw, pitch, fallSpeed;
+        float airbornePeak = float.NegativeInfinity;
+        public bool LegsInjured { get; private set; }
+        public void ResetLegInjury() => LegsInjured = false;
         Vector3 groundVelocity;
         Vector3 airVelocity;
         OxygenReserve oxygen;
@@ -30,6 +35,7 @@ namespace MissionMoon
             transform.position=position;fallSpeed=0;c.enabled=wasEnabled;
             groundVelocity = Vector3.zero;
             airVelocity = Vector3.zero;
+            airbornePeak = float.NegativeInfinity;
             CancelJumpCharge();
         }
 
@@ -40,6 +46,7 @@ namespace MissionMoon
             fallSpeed=0; ApplyLook(); Capture(Application.isFocused);
             groundVelocity = Vector3.zero;
             airVelocity = Vector3.zero;
+            airbornePeak = float.NegativeInfinity;
             oxygen = GetComponent<OxygenReserve>();
             astronaut = GetComponent<AstronautPlayerVisual>();
             if (astronaut) astronaut.Begin(Controller);
@@ -156,7 +163,8 @@ namespace MissionMoon
                 jumpFlightTime = 2*fallSpeed/acceleration;
             }
             fallSpeed-=gravity*deltaTime;
-            var targetVelocity = (transform.right*input.x+transform.forward*input.y)*moveSpeed;
+            float speed = LegsInjured ? moveSpeed * InjuredWalkMultiplier : moveSpeed;
+            var targetVelocity = (transform.right*input.x+transform.forward*input.y)*speed;
             if (wasGrounded)
             {
                 float acceleration = input.sqrMagnitude > 0 ? 14f : 28f;
@@ -189,7 +197,17 @@ namespace MissionMoon
                 if (wasGrounded) groundVelocity = airVelocity;
             }
             bool grounded = HasGroundSupport(controller);
-            if (!wasGrounded && grounded) groundVelocity = Vector3.zero;
+            if (!wasGrounded || !grounded)
+                airbornePeak = Mathf.Max(airbornePeak, Mathf.Max(before.y, transform.position.y));
+            if (grounded)
+            {
+                if (!wasGrounded)
+                {
+                    groundVelocity = Vector3.zero;
+                    if (airbornePeak - transform.position.y >= LegInjuryDrop) LegsInjured = true;
+                }
+                airbornePeak = float.NegativeInfinity;
+            }
             if (astronaut)
             {
                 var movement = transform.position - before;

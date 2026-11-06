@@ -24,7 +24,9 @@ namespace MissionMoon
         {
             int index = (int)part;
             if (index < 0 || index >= damage.Length) return;
-            damage[index] = Mathf.Clamp01(fraction);
+            fraction = Mathf.Clamp01(fraction);
+            if (damage[index] == fraction) return;
+            damage[index] = fraction;
             SetVerticesDirty();
         }
 
