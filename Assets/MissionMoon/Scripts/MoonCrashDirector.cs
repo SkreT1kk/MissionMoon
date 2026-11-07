@@ -28,6 +28,10 @@ namespace MissionMoon
         SupplyTablet tablet;
         internal bool TabletInUse { get; private set; }
         float oxygenReturnMessageUntil;
+        bool suitOxygenDepleted;
+        float hypoxia;
+        Light suitAlarmLight;
+        const float RescueSeconds = 10f;
         public float Elapsed { get; private set; }
         public bool InControl { get; private set; }
         public bool HatchOpen { get; private set; }
@@ -68,6 +72,9 @@ namespace MissionMoon
         }
         public void RestartIntro()
         {
+            suitOxygenDepleted = false;
+            hypoxia = 0;
+            if (suitAlarmLight) suitAlarmLight.enabled = false;
             ResetTablet();
             if (rover)
             {
@@ -78,6 +85,7 @@ namespace MissionMoon
             if (equipment) equipment.ResetInventory();
             Elapsed = 0; InControl = false; HasImpacted = false; HatchOpen = false; hatch = 0;
             introYaw = introPitch = 0;
+            player.GetComponent<FirstPersonPlayer>().ResetLegInjury();
             player.GetComponent<FirstPersonPlayer>().EndVisual();
             if (hud) hud.gameObject.SetActive(false);
             if (airFilterMission) airFilterMission.ResetMission();
@@ -89,9 +97,13 @@ namespace MissionMoon
         }
         public void Seek(float seconds)
         {
+            suitOxygenDepleted = false;
+            hypoxia = 0;
+            if (suitAlarmLight) suitAlarmLight.enabled = false;
             ResetTablet();
             if (InControl && shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
             if (InControl && rover) rover.Exit(player,player.GetComponent<FirstPersonPlayer>(),view);
+            if (rover && rover.Crashed) rover.ResetDrive();
             if (InControl) { InControl = false; player.GetComponent<FirstPersonPlayer>().EndVisual(); if (hud) hud.gameObject.SetActive(false); player.enabled = false; view.transform.SetParent(null); bars.SetActive(true); }
             Elapsed = Mathf.Clamp(seconds, 0, 18); Evaluate(Elapsed);
         }
@@ -104,6 +116,7 @@ namespace MissionMoon
         void Update()
         {
             if (Application.isFocused && Keys != null && Keys.rKey.wasPressedThisFrame) { RestartIntro(); return; }
+            if (suitOxygenDepleted) return;
             if (!InControl)
             {
                 IntroLookUpdate();
@@ -131,6 +144,15 @@ namespace MissionMoon
             if (crashStates) crashStates.EvaluateIntro(InControl ? 18 : Elapsed);
             if (InControl && rover && rover.Riding) rover.PositionCamera(view);
             if (InControl && shipPower && shipPower.PilotSeated) shipPower.ViewPilot(view);
+            if (InControl && view.transform.parent == player.GetComponent<FirstPersonPlayer>().eye &&
+                !(rover && rover.Riding) && !(shipPower && shipPower.PilotSeated))
+            {
+                float phase = Time.time * 4f;
+                float sway = hypoxia * hypoxia;
+                view.transform.localPosition = new Vector3(Mathf.Sin(phase), Mathf.Sin(phase * 1.7f), 0) * (.055f * sway);
+                view.transform.localRotation = Quaternion.Euler(
+                    Mathf.Sin(phase * .8f) * 2f * sway, 0, Mathf.Sin(phase) * 5f * sway);
+            }
         }
 
         void UpdateHatch(float deltaTime)
@@ -254,7 +276,7 @@ namespace MissionMoon
             {
                 if (shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
                 else if (shipPower && shipPower.NearPilot(player.transform.position) && oxygen.InsideCabin) shipPower.EnterPilot();
-                else if (rover && rover.Riding) { if (rover.Grounded) rover.Exit(player,rig,view); }
+                else if (rover && rover.Riding) { if (rover.Grounded && !rover.Crashed) rover.Exit(player,rig,view); }
                 else if (rover && rover.IsNear(player.transform.position)) rover.Board(player,rig);
             }
             bool riding = rover && rover.Riding;
@@ -265,6 +287,13 @@ namespace MissionMoon
                 float throttle = keys == null ? 0 : (keys.wKey.isPressed ? 1 : 0) - (keys.sKey.isPressed ? 1 : 0);
                 float steering = keys == null ? 0 : (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0);
                 rover.Drive(throttle,steering,Time.deltaTime,player.transform);
+                if (rover.Crashed)
+                {
+                    PlayRoverExplosion();
+                    rover.Exit(player, rig, view);
+                    oxygen.StartSuitLeak();
+                    riding = false;
+                }
             }
             else if (TabletInUse)
             {
@@ -283,9 +312,19 @@ namespace MissionMoon
                 ? airFilterMission.UpdateInteraction(player.transform.TransformPoint(player.center),oxygen.InsideCabin,
                     interact && !powerAction)
                 : "";
-            bool refillEnabled = !airFilterMission || airFilterMission.Installed;
+            bool refillEnabled = oxygen.SuitLeak || !airFilterMission || airFilterMission.Installed;
             oxygen.UpdateReserve(oxygen.InsideCabin && !HatchOpen && hatch < .02f,Time.deltaTime,refillEnabled);
-            if (oxygen.Amount <= 0)
+            bool suffocating = oxygen.SuitLeak && !oxygen.Pressurized;
+            hypoxia = Mathf.MoveTowards(hypoxia, suffocating ? 1f : 0f,
+                Time.deltaTime * (suffocating ? 1f / RescueSeconds : .45f));
+            UpdateSuitAlarm(rig.eye);
+            if (suffocating && hypoxia >= 1f)
+            {
+                suitOxygenDepleted = true;
+                rig.CancelJumpCharge();
+                oxygen.StopThrust();
+            }
+            else if (!oxygen.SuitLeak && oxygen.Amount <= 0)
             {
                 ResetTablet();
                 if (riding) rover.Exit(player,rig,view);
@@ -295,7 +334,7 @@ namespace MissionMoon
                 HatchOpen = false;
                 oxygen.ResetReserve(.25f);
                 if (airFilterMission) airFilterMission.ReturnCarriedFilter();
-                oxygenReturnMessageUntil = Time.time+3;
+                oxygenReturnMessageUntil = Time.time + 3;
             }
             if (!string.IsNullOrEmpty(powerHint) && (string.IsNullOrEmpty(filterHint) || (shipPower && shipPower.PilotSeated))) filterHint = powerHint;
             if (equipment && !riding && string.IsNullOrEmpty(powerHint) && string.IsNullOrEmpty(filterHint))
@@ -303,11 +342,76 @@ namespace MissionMoon
             if (riding) filterHint = "WASD — УПРАВЛЕНИЕ    V — КАМЕРА    G — ВЫЙТИ";
             else if (string.IsNullOrEmpty(filterHint) && rover && rover.IsNear(player.transform.position))
                 filterHint = "G — СЕСТЬ В ЛУНОХОД";
+            if (hud.BodyStatus)
+            {
+                float legDamage = rig.LegsInjured ? Mathf.PingPong(Time.time * 3f, 1f) : 0f;
+                hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.LeftLeg, legDamage);
+                hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.RightLeg, legDamage);
+            }
             hud.Refresh(oxygen,airFilterMission,riding ? view.transform : rig.eye,keys,
                 nearDoor && !TabletInUse,HatchOpen,refillEnabled,TabletInUse ? "" : filterHint,exitPoint,shipPower && airFilterMission.Installed ? shipPower.NavigationTarget : riding ? rover.SolarPanel : null,shipPower,equipment);
-            subtitle.text = Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
+            float haze = Mathf.SmoothStep(0f, .23f, Mathf.InverseLerp(0f, .34f, hypoxia));
+            float clouding = Mathf.SmoothStep(0f, .36f, Mathf.InverseLerp(.27f, .72f, hypoxia));
+            float blackout = Mathf.SmoothStep(0f, .37f, Mathf.InverseLerp(.65f, 1f, hypoxia));
+            float pulse = Mathf.Sin(Time.time * Mathf.Lerp(4f, 9f, hypoxia)) * clouding * .14f;
+            float fog = Mathf.Min(.88f, haze + clouding + blackout + pulse * (1f - hypoxia));
+            fade.color = Color.Lerp(new Color(.68f, .74f, .77f, fog),
+                new Color(.21f, .25f, .29f, fog), blackout / .37f);
+            subtitle.text = suitOxygenDepleted ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    R — НАЧАТЬ ЗАНОВО" :
+                oxygen.SuitLeak && !oxygen.Pressurized ? "РАЗГЕРМЕТИЗАЦИЯ СКАФАНДРА    •    ВЕРНИСЬ В КАБИНУ" :
+                Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
             if (player.transform.position.y < -20) rig.Teleport(spawn.position+Vector3.up*.1f);
         }
+        void UpdateSuitAlarm(Transform eye)
+        {
+            if (!oxygen.SuitLeak)
+            {
+                if (suitAlarmLight) suitAlarmLight.enabled = false;
+                return;
+            }
+
+            if (!suitAlarmLight)
+            {
+                var emitter = new GameObject("Suit emergency light");
+                emitter.transform.SetParent(eye, false);
+                emitter.transform.localPosition = new Vector3(.2f, -.32f, .3f);
+                suitAlarmLight = emitter.AddComponent<Light>();
+                suitAlarmLight.type = LightType.Point;
+                suitAlarmLight.color = new Color(1f, .06f, .025f);
+                suitAlarmLight.range = 2.6f;
+            }
+
+            suitAlarmLight.enabled = true;
+            suitAlarmLight.intensity = Mathf.Lerp(.35f, 2f, Mathf.PingPong(Time.time * 3f, 1f));
+        }
+
+        void PlayRoverExplosion()
+        {
+            var effect = new GameObject("Rover explosion");
+            effect.transform.position = rover.transform.position;
+            var burst = effect.AddComponent<ParticleSystem>();
+            burst.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = burst.main;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.35f, .95f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.3f, 1.1f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, .2f, .02f), new Color(1f, .8f, .25f));
+            main.stopAction = ParticleSystemStopAction.Destroy;
+            var emission = burst.emission;
+            emission.rateOverTime = 0;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)64) });
+            var shape = burst.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = .5f;
+            burst.GetComponent<ParticleSystemRenderer>().sharedMaterial =
+                dust.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            burst.Play();
+            if (impactAudio && impactAudio.clip)
+                AudioSource.PlayClipAtPoint(impactAudio.clip, effect.transform.position, impactAudio.volume);
+        }
+
         bool IsInsideCabin()
         {
             var breathingPoint = player.transform.TransformPoint(player.center);

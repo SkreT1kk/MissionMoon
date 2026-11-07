@@ -12,12 +12,21 @@ namespace MissionMoon
         [Min(.1f)] public float maxAirSpeed = 5;
 
         public float Amount { get; private set; }
+        public bool SuitLeak { get; private set; }
+        public void StartSuitLeak()
+        {
+            SuitLeak = true;
+            Amount = 0;
+            StopThrust();
+        }
+
         public bool Pressurized { get; private set; }
         public bool InsideCabin { get; set; }
         public bool Thrusting => ThrustDirection.sqrMagnitude > 0;
         public Vector3 ThrustDirection { get; private set; }
         public void ResetReserve(float fraction = 1)
         {
+            SuitLeak = false;
             Amount = capacity * Mathf.Clamp01(fraction);
             Pressurized = true;
             InsideCabin = true;
@@ -28,8 +37,9 @@ namespace MissionMoon
         {
             Pressurized = pressurized;
             if (InsideCabin || pressurized) StopThrust();
-            float change = pressurized ? (refillEnabled ? refillPerSecond : 0) : -breathingPerSecond;
+            float change = pressurized ? (refillEnabled ? refillPerSecond : 0) : -(breathingPerSecond + (SuitLeak ? 2.5f : 0));
             Amount = Mathf.Clamp(Amount + change * deltaTime,0,capacity);
+            if (pressurized && refillEnabled && Amount >= capacity) SuitLeak = false;
         }
 
         public void StopThrust() => ThrustDirection = Vector3.zero;

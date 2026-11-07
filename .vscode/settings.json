@@ -67,6 +67,6 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "Misssion Moon.slnx",
+    "dotnet.defaultSolution": "MissionMoon.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false
 }

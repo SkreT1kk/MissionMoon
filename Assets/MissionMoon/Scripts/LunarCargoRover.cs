@@ -22,7 +22,11 @@ namespace MissionMoon
         Vector3[] wheelMounts;
         Quaternion[] wheelRestRotations;
         float wheelAngle, velocity, markDistance, verticalSpeed;
+        Vector2 airTurnRate;
+        const float AirTurnSpeed = 95f;
+        const float AirTurnResponse = 3f;
         const float LunarGravity = 1.62f;
+        public bool Crashed { get; private set; }
         public bool Grounded { get; private set; } = true;
         const float MarkSpacing = .17f;
         const float DriveSpeed = 5f;
@@ -52,7 +56,7 @@ namespace MissionMoon
             SettleRover();
         }
 
-        public bool IsNear(Vector3 position) => enabled && (position-transform.position).sqrMagnitude < 10f;
+        public bool IsNear(Vector3 position) => enabled && !Crashed && (position-transform.position).sqrMagnitude < 10f;
 
         public void Board(CharacterController player, FirstPersonPlayer rig)
         {
@@ -76,7 +80,7 @@ namespace MissionMoon
             rig.GetComponent<AstronautPlayerVisual>().StandFromRover();
             rig.Teleport(side);
             player.enabled = true;
-            rig.Begin(transform.forward);
+            rig.Begin(Crashed ? forward : transform.forward);
             view.transform.localPosition = Vector3.zero;
             view.transform.localRotation = Quaternion.identity;
         }
@@ -111,8 +115,30 @@ namespace MissionMoon
             else target.y = predicted;
             center = target;
             if (Grounded) wheelAngle += velocity * deltaTime / wheelRadius * Mathf.Rad2Deg;
-            var up = Grounded ? hit.normal : Vector3.up;
-            PoseRover(up, 1 - Mathf.Exp(-deltaTime * (Grounded ? 9f : 2.5f)));
+            if (Grounded && !wasGrounded && Vector3.Dot(transform.up, hit.normal) < .5f)
+            {
+                Crashed = true;
+                firstPerson = false;
+                PoseRover(transform.rotation);
+                PositionRider(rider);
+                return;
+            }
+
+            Quaternion rotation;
+            if (Grounded)
+            {
+                airTurnRate = Vector2.zero;
+                rotation = Quaternion.Slerp(transform.rotation, GroundRotation(hit.normal),
+                    1 - Mathf.Exp(-deltaTime * 9f));
+            }
+            else
+            {
+                var desiredRate = new Vector2(throttle, -steering) * AirTurnSpeed;
+                airTurnRate = Vector2.Lerp(airTurnRate, desiredRate, 1 - Mathf.Exp(-AirTurnResponse * deltaTime));
+                rotation = transform.rotation * Quaternion.Euler(
+                    airTurnRate.x * deltaTime, 0f, airTurnRate.y * deltaTime);
+            }
+            PoseRover(rotation);
             if (Grounded && wasGrounded) AddTreadMarks(before, center, velocity >= 0);
             PositionRider(rider);
         }
@@ -153,6 +179,7 @@ namespace MissionMoon
         public void ResetDrive()
         {
             if (wheelMounts == null) return;
+            Crashed = false;
             center = start;
             transform.rotation = startRotation;
             wheelAngle = velocity = markDistance = verticalSpeed = 0;
@@ -168,14 +195,17 @@ namespace MissionMoon
             center = ground.point + Vector3.up * wheelRadius;
             forward = Vector3.ProjectOnPlane(transform.forward,Vector3.up).normalized;
             Grounded = true;
-            PoseRover(ground.normal,1);
+            airTurnRate = Vector2.zero;
+            PoseRover(GroundRotation(ground.normal));
         }
 
-        void PoseRover(Vector3 up, float blend)
+        Quaternion GroundRotation(Vector3 up) =>
+            Quaternion.LookRotation(Vector3.ProjectOnPlane(forward, up), up);
+
+        void PoseRover(Quaternion rotation)
         {
             right = Vector3.Cross(Vector3.up,forward);
-            var desired = Quaternion.LookRotation(Vector3.ProjectOnPlane(forward,up),up);
-            transform.SetPositionAndRotation(center,Quaternion.Slerp(transform.rotation,desired,blend));
+            transform.SetPositionAndRotation(center, rotation);
             for (int i = 0; i < wheels.Length; i++)
             {
                 var mount = transform.TransformPoint(wheelMounts[i]);
