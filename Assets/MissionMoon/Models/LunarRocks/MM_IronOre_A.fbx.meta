@@ -3,9 +3,34 @@ guid: 7301a50db3aa1d741a1883089913c910
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MM_Cast_Iron
+    second: {fileID: 2100000, guid: 3744d98302fb29346a6c9aa3bc57182e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MM_Ore_Basalt
+    second: {fileID: 2100000, guid: d5de9880d5279244a812bce8d8744c1f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MM_Ore_Iron
+    second: {fileID: 2100000, guid: e7726af9cf0afd642af14ead8b9be185, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MM_Ore_Oxide
+    second: {fileID: 2100000, guid: dde58df004e9ef143ba9392614439bda, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MM_Stamp_Iron
+    second: {fileID: 2100000, guid: dd75642214f847a46a05a924d5215258, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 1
     materialName: 0
     materialSearch: 1
     materialLocation: 1

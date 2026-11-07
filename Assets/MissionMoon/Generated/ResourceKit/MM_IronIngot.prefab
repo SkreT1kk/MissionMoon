@@ -48,15 +48,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MissionMoon.CarryableItem
   displayName: "\u0421\u043B\u0438\u0442\u043E\u043A"
-  grip: {x: 0, y: -0.000000014901161, z: -0.0027499646}
-  gripAxis: {x: 0, y: 0, z: 1}
+  canMineIron: 0
+  material: 2
+  supplyItem: 0
+  charge: 0
+  emptyVisual: {fileID: 0}
+  filledVisual: {fileID: 0}
+  grip: {x: 0, y: 0.055, z: 0.000000014901161}
+  gripAxis: {x: 1, y: 0, z: 0}
   palmDirection: {x: 0, y: 1, z: 0}
-  gripModel: {fileID: 6452847895367634865, guid: 50876d6f3c172334aabe949cef927fdb, type: 3}
+  gripModel: {fileID: 3629741598426168622, guid: 5f28b536824f4c242a7950dab5daebc3, type: 3}
   gloveScale: 1
-  wrist: {x: 0, y: -0.14, z: -0.045}
+  wrist: {x: 0, y: -0.103, z: -0.08250002}
   heldEuler: {x: 0, y: 0, z: 0}
   heldScale: 0.7
-  viewPosition: {x: 0.28, y: -0.27, z: 0.68}
+  viewPosition: {x: 0.2436, y: -0.23490001, z: 0.5576}
   model: {fileID: 5480307071744562679}
 --- !u!65 &671308916298496441
 BoxCollider:
@@ -77,8 +83,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.74, y: 0.22100002, z: 0.31550002}
-  m_Center: {x: 0, y: 0.10549999, z: -0.0027499646}
+  m_Size: {x: 0.4046873, y: 0.11900005, z: 0.1696882}
+  m_Center: {x: 0, y: 0.055, z: 0.000000014901161}
 --- !u!54 &330376013029363275
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -189,11 +195,11 @@ PrefabInstance:
     - target: {fileID: -7411789927007565799, guid: c47d65f4dc1b84c4b903e5f57a76c742, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 61e953792eb5dac498178077b9ac567f, type: 2}
+      objectReference: {fileID: 2100000, guid: dd75642214f847a46a05a924d5215258, type: 2}
     - target: {fileID: -2791778489359700961, guid: c47d65f4dc1b84c4b903e5f57a76c742, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 96c28f5d6ee85e84e8f26e51dac0d4c5, type: 2}
+      objectReference: {fileID: 2100000, guid: 3744d98302fb29346a6c9aa3bc57182e, type: 2}
     - target: {fileID: 919132149155446097, guid: c47d65f4dc1b84c4b903e5f57a76c742, type: 3}
       propertyPath: m_Name
       value: MM_IronIngot
@@ -201,7 +207,7 @@ PrefabInstance:
     - target: {fileID: 5062999296538918662, guid: c47d65f4dc1b84c4b903e5f57a76c742, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 84492139ccc58c04bb514f9e69492370, type: 2}
+      objectReference: {fileID: 2100000, guid: 3744d98302fb29346a6c9aa3bc57182e, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

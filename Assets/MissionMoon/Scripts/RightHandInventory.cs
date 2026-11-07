@@ -26,9 +26,13 @@ namespace MissionMoon
         public float ThrowCharge01 => IsChargingThrow ? Mathf.Clamp01((throwSeconds-ThrowChargeDelay)/Mathf.Max(.1f,throwChargeTime)) : 0;
         public int Selected { get; private set; }
         public bool Holding => VisibleItem != null;
-        CarryableItem[] items;
+        readonly System.Collections.Generic.List<CarryableItem> items = new();
+        readonly System.Collections.Generic.List<CarryableItem> minedDrops = new();
+        float miningSwingUntil;
+        float miningSwingDuration = .28f;
         readonly CarryableItem[] slots = new CarryableItem[3];
         MoonCrashDirector director;
+        LunarEconomy economy;
         AirFilterMission filter;
         ShipPowerMission power;
 
@@ -37,11 +41,12 @@ namespace MissionMoon
         Transform hand, forearm, upperArm, glove, heldModel;
         CarryableItem displayed;
         bool Available => director && director.InControl && !visual.IsSeated;
-        public CarryableItem VisibleItem => Available && !director.TabletInUse && !oxygen.Thrusting ? slots[Selected] : null;
+        public CarryableItem VisibleItem => Available && !director.TabletInUse && !director.WiringInUse && !oxygen.Thrusting ? slots[Selected] : null;
 
         void Awake()
         {
             director = FindAnyObjectByType<MoonCrashDirector>();
+            economy = director.GetComponent<LunarEconomy>();
             filter = director.airFilterMission;
             power = director.GetComponent<ShipPowerMission>();
             visual = GetComponent<AstronautPlayerVisual>();
@@ -49,7 +54,7 @@ namespace MissionMoon
             movement = GetComponent<FirstPersonPlayer>();
             character = GetComponent<CharacterController>();
             ownerColliders = GetComponentsInChildren<Collider>(true);
-            items = FindObjectsByType<CarryableItem>(FindObjectsInactive.Include);
+            items.AddRange(FindObjectsByType<CarryableItem>(FindObjectsInactive.Include));
         }
 
         void Start()
@@ -93,7 +98,7 @@ namespace MissionMoon
                 if (free>=0) slots[free]=item;
                 else DropItem(item);
             }
-            if (!Available || director.TabletInUse || !Application.isFocused || Keyboard.current==null ||
+            if (!Available || director.TabletInUse || director.PlacementInUse || director.WiringInUse || !Application.isFocused || Keyboard.current==null ||
                 Cursor.lockState!=CursorLockMode.Locked || Time.timeScale<=0)
             { CancelThrowCharge(); return; }
             if (chargingItem && chargingItem!=VisibleItem) CancelThrowCharge();
@@ -183,6 +188,49 @@ namespace MissionMoon
             slots[Selected]=null;
         }
 
+        internal void RegisterSpawnedItem(CarryableItem item)
+        {
+            items.Add(item);
+            minedDrops.Add(item);
+        }
+
+        internal string MineAt(Camera camera, bool pressed)
+        {
+            if (!Available || director.TabletInUse || oxygen.Thrusting || IsChargingThrow ||
+                Cursor.lockState != CursorLockMode.Locked) return "";
+            if (!economy || !economy.TryAim(3.2f, out var hit)) return "";
+            var rubble = hit.collider.GetComponentInParent<CaveRubbleRock>();
+            if (rubble && !rubble.Broken)
+            {
+                var drill = VisibleItem;
+                if (!drill || drill.supplyItem != SupplyItemId.Drill) return "КАМЕННЫЙ ЗАВАЛ · НУЖНА ДРЕЛЬ";
+                if (pressed && Time.time >= miningSwingUntil)
+                {
+                    if (!economy.ConsumeDrillCharge(.015f)) return "ДРЕЛЬ РАЗРЯЖЕНА · U — ЗАРЯДИТЬ АККУМУЛЯТОРОМ";
+                    miningSwingDuration = .18f;
+                    miningSwingUntil = Time.time + miningSwingDuration;
+                    rubble.Cut(hit.point, hit.normal);
+                    if (rubble.Broken) return "КАМЕНЬ РАЗБИТ · ПРОХОД ОСВОБОЖДАЕТСЯ";
+                }
+                return $"УДЕРЖИВАЙ ЛКМ — РАЗБИРАТЬ ЗАВАЛ · {rubble.Progress * 100:0}%";
+            }
+            if (!economy.TryAim(2.6f, out hit)) return "";
+            var rock = hit.collider.GetComponentInParent<LunarRock>();
+            if (!rock || !rock.CanMineIron) return "";
+            var tool = VisibleItem;
+            if (!tool || !tool.canMineIron) return "ЖЕЛЕЗНАЯ РУДА · НУЖНА КИРКА";
+            if (pressed && Time.time >= miningSwingUntil)
+            {
+                bool drill = tool.supplyItem == SupplyItemId.Drill;
+                if (drill && (!economy || !economy.ConsumeDrillCharge())) return "БУР РАЗРЯЖЕН · U — ЗАРЯДКА АККУМУЛЯТОРОМ";
+                miningSwingDuration = drill ? .14f : .28f;
+                miningSwingUntil = Time.time + miningSwingDuration;
+                rock.MineIron(hit.collider, this);
+                if (!rock.CanMineIron) return "РУДА ДОБЫТА · E — ПОДОБРАТЬ";
+            }
+            return $"ЛКМ — {(tool.supplyItem == SupplyItemId.Drill ? "БУРИТЬ" : "УДАРИТЬ КИРКОЙ")} · {rock.MiningHits}/{LunarRock.HitsToMine}";
+        }
+
         public string Interact(Vector3 reach,bool pressed)
         {
             if (!Available) return "";
@@ -196,7 +244,7 @@ namespace MissionMoon
             }
             if (!nearest) return "";
             int slot=FreeSlot();
-            if (slot<0) return "ИНВЕНТАРЬ ПОЛОН · Q — БРОСИТЬ ПРЕДМЕТ";
+            if (slot<0 && nearest.material == IronMaterial.None) return "ИНВЕНТАРЬ ПОЛОН · Q — БРОСИТЬ ПРЕДМЕТ";
             string prompt="E — ВЗЯТЬ "+nearest.displayName.ToUpperInvariant();
             if (pressed) PickUp(nearest);
             return prompt;
@@ -205,12 +253,56 @@ namespace MissionMoon
         public bool PickUp(CarryableItem item)
         {
             if (!item || item.Stored) return false;
+            if (item.material != IronMaterial.None) return economy && economy.Collect(item);
             CancelThrowCharge();
             int free=FreeSlot();
             if (free<0) return false;
             slots[free]=item;
             Selected=free;
             item.Store(transform);
+            return true;
+        }
+
+        internal bool TransferSelectedTo(CarryableItem item, Transform owner)
+        {
+            if (!item || slots[Selected] != item) return false;
+            slots[Selected] = null;
+            CancelThrowCharge();
+            RefreshHeldVisual();
+            item.Store(owner);
+            return true;
+        }
+
+        internal bool ReceiveStoredItem(CarryableItem item)
+        {
+            if (!item || !item.Stored || System.Array.IndexOf(slots, item) >= 0) return false;
+            int free = FreeSlot();
+            if (free < 0) return false;
+            slots[free] = item;
+            Selected = free;
+            item.Store(transform);
+            RefreshHeldVisual();
+            return true;
+        }
+
+        internal void RefreshHeldVisual()
+        {
+            if (heldModel) Destroy(heldModel.gameObject);
+            if (glove) Destroy(glove.gameObject);
+            heldModel = glove = null;
+            displayed = null;
+        }
+
+        internal bool ConsumeSelected(CarryableItem item)
+        {
+            if (!item || slots[Selected] != item) return false;
+            slots[Selected] = null;
+            items.Remove(item);
+            minedDrops.Remove(item);
+            CancelThrowCharge();
+            RefreshHeldVisual();
+            item.gameObject.SetActive(false);
+            Destroy(item.gameObject);
             return true;
         }
 
@@ -230,6 +322,16 @@ namespace MissionMoon
         public void ResetInventory()
         {
             CancelThrowCharge();
+            miningSwingUntil = 0;
+            foreach (var drop in minedDrops)
+            {
+                items.Remove(drop);
+                if (!drop) continue;
+                drop.gameObject.SetActive(false);
+                Destroy(drop.gameObject);
+            }
+            minedDrops.Clear();
+            items.RemoveAll(item => !item);
             foreach(var item in items) if(item) item.ResetItem();
             for(int i=0;i<slots.Length;i++) slots[i]=null;
             Selected=0;
@@ -259,7 +361,13 @@ namespace MissionMoon
             float viewScale=visual.IsFirstPerson ? .76f : 1f;
             float scale=item.heldScale*viewScale;
             float handScale=item.gloveScale*viewScale;
-            Quaternion rotation=(visual.IsFirstPerson ? visual.view.transform.rotation : transform.rotation)*Quaternion.Euler(item.heldEuler);
+            Quaternion viewRotation = visual.IsFirstPerson ? visual.view.transform.rotation : transform.rotation;
+            Quaternion rotation = viewRotation * Quaternion.Euler(item.heldEuler);
+            float swing = item.canMineIron && Time.time < miningSwingUntil
+                ? Mathf.Sin(Mathf.PI * (miningSwingUntil - Time.time) / miningSwingDuration)
+                : 0f;
+            if (swing > 0f)
+                rotation = Quaternion.AngleAxis(item.supplyItem == SupplyItemId.Drill ? Mathf.Sin(Time.time * 94) * 1.5f : 44f * swing, viewRotation * Vector3.right) * rotation;
             var axis=rotation*item.gripAxis.normalized;
             var palmForward=Vector3.ProjectOnPlane(rotation*item.palmDirection,axis).normalized;
             if(palmForward.sqrMagnitude<.01f) palmForward=rotation*Vector3.right;
@@ -267,7 +375,8 @@ namespace MissionMoon
             Vector3 gripPosition;
             if(visual.IsFirstPerson)
             {
-                gripPosition=visual.view.transform.TransformPoint(item.viewPosition);
+                Vector3 swingReach = new Vector3(-.12f, -.045f, .12f) * swing;
+                gripPosition = visual.view.transform.TransformPoint(item.viewPosition + swingReach);
             }
             else
             {
@@ -284,7 +393,12 @@ namespace MissionMoon
             if(visual.IsFirstPerson)
             {
                 var wrist=gripPosition+gripRotation*(item.wrist*handScale);
-                var end=visual.view.transform.TransformPoint(new Vector3(.75f,-.62f,-.16f));
+                var camera = visual.view.transform;
+                var wristInView = camera.InverseTransformPoint(wrist);
+                var end = camera.TransformPoint(new Vector3(
+                    Mathf.Max(.49f, wristInView.x + .11f),
+                    Mathf.Min(-.46f, wristInView.y - .15f),
+                    Mathf.Max(.14f, wristInView.z - .27f)));
                 var direction=end-wrist;
                 sleeve.SetPositionAndRotation((wrist+end)*.5f,Quaternion.FromToRotation(Vector3.up,direction.normalized));
                 sleeve.localScale=new Vector3(1,direction.magnitude,1);
@@ -298,7 +412,7 @@ namespace MissionMoon
         {
             const int sides=32;
             float[] lengths={-.5f,-.48f,-.40f,-.18f,.18f,.42f,.5f};
-            float[] radii={.051f,.065f,.073f,.084f,.092f,.090f,.075f};
+            float[] radii={.049f,.060f,.080f,.100f,.110f,.108f,.104f};
             var vertices=new Vector3[sides*lengths.Length];
             var triangles=new int[(lengths.Length-1)*sides*6];
             int cursor=0;

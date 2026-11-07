@@ -48,15 +48,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MissionMoon.CarryableItem
   displayName: "\u0416\u0435\u043B\u0435\u0437\u043E 1"
-  grip: {x: 0.008365929, y: 0.009476736, z: -0.0055121332}
+  canMineIron: 0
+  material: 1
+  supplyItem: 0
+  charge: 0
+  emptyVisual: {fileID: 0}
+  filledVisual: {fileID: 0}
+  grip: {x: 0.0040156404, y: 0.09576399, z: -0.002645847}
   gripAxis: {x: 0, y: 0, z: 1}
   palmDirection: {x: 0, y: 1, z: 0}
-  gripModel: {fileID: 6452847895367634865, guid: 50876d6f3c172334aabe949cef927fdb, type: 3}
+  gripModel: {fileID: 6153397154559465564, guid: 1e9e9073a6a6ab74aa3296bdb4b0afe3, type: 3}
   gloveScale: 1
-  wrist: {x: 0, y: -0.14, z: -0.045}
+  wrist: {x: 0, y: -0.103, z: -0.08282927}
   heldEuler: {x: 0, y: 0, z: 0}
   heldScale: 0.45
-  viewPosition: {x: 0.28, y: -0.27, z: 0.68}
+  viewPosition: {x: 0.2436, y: -0.23490001, z: 0.5576}
   model: {fileID: 639039528932159283}
 --- !u!65 &7309374277641526203
 BoxCollider:
@@ -77,8 +83,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.5864001, y: 0.36953017, z: 0.48110136}
-  m_Center: {x: 0.008365915, y: 0.18924183, z: -0.005512129}
+  m_Size: {x: 0.28567207, y: 0.1815745, z: 0.2351287}
+  m_Center: {x: 0.0040156394, y: 0.09576397, z: -0.0026458204}
 --- !u!54 &7888995194536895212
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -193,11 +199,11 @@ PrefabInstance:
     - target: {fileID: 3736632325533361782, guid: f743267f61cfad143a32a133891663e8, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 52b35d2ad6ee16b49aff8f533e58975a, type: 2}
+      objectReference: {fileID: 2100000, guid: d5de9880d5279244a812bce8d8744c1f, type: 2}
     - target: {fileID: 3736632325533361782, guid: f743267f61cfad143a32a133891663e8, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 872783f8b8bee5740a3f4d0c5e5ba751, type: 2}
+      objectReference: {fileID: 2100000, guid: dde58df004e9ef143ba9392614439bda, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

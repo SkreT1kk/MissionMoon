@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3495ea418f8cfe4395027bdc1d0f682, type: 3}
+  m_Name: SupplyCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::MissionMoon.SupplyCatalog
+  products:
+  - id: 1
+    title: "\u041F\u0435\u0447\u044C"
+    mark: Fe
+    description: "\u041D\u0430 \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0443. \u041D\u0443\u0436\u043D\u043E \u043F\u0438\u0442\u0430\u043D\u0438\u0435 \u043F\u043E \u043F\u0440\u043E\u0432\u043E\u0434\u0443. E \u2014 \u043F\u0435\u0440\u0435\u043F\u043B\u0430\u0432\u0438\u0442\u044C 2 \u0440\u0443\u0434\u044B \u0432 \u0441\u043B\u0438\u0442\u043E\u043A."
+    price: 3
+    payment: 1
+    itemPrefab: {fileID: 3899982979395899649, guid: 122cdf2650a856746b854cdf065385b5, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 0.8, y: 0.9, z: 0.8}
+  - id: 2
+    title: "\u041F\u0443\u0441\u0442\u043E\u0439 \u0431\u0430\u043B\u043B\u043E\u043D CH4"
+    mark: CH4
+    description: "\u041F\u0443\u0441\u0442\u0430\u044F \u043A\u0430\u043F\u0441\u0443\u043B\u0430 \u0434\u043B\u044F \u043C\u0435\u0442\u0430\u043D\u0430. \u041D\u0430\u0431\u0438\u0440\u0430\u0439 CH4 \u0443 \u043E\u0437\u0435\u0440\u0430 \u043D\u0430 \u0434\u043D\u0435 \u0433\u043B\u0443\u0431\u043E\u043A\u043E\u0439 \u0448\u0430\u0445\u0442\u044B: \u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0439 U. \u0417\u0430\u043F\u043E\u043B\u043D\u0435\u043D\u043D\u0430\u044F \u043A\u0430\u043F\u0441\u0443\u043B\u0430 \u0443\u0441\u043A\u043E\u0440\u044F\u0435\u0442 \u043F\u043B\u0430\u0432\u043A\u0443 \u0432 \u043F\u0435\u0447\u0438."
+    price: 2
+    payment: 2
+    itemPrefab: {fileID: 5219073058508497303, guid: ad75565cea062eb488e36621a5f8a4de, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 1, y: 1, z: 1}
+  - id: 3
+    title: "\u041F\u0443\u0441\u0442\u043E\u0439 \u0431\u0430\u043B\u043B\u043E\u043D O2"
+    mark: O2
+    description: "U \u043D\u0430 \u0433\u0435\u0440\u043C\u0435\u0442\u0438\u0447\u043D\u043E\u0439 \u0431\u0430\u0437\u0435 \u2014 \u0437\u0430\u043F\u0440\u0430\u0432\u0438\u0442\u044C. U \u0441\u043D\u0430\u0440\u0443\u0436\u0438 \u2014 \u043F\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u043A\u0438\u0441\u043B\u043E\u0440\u043E\u0434 \u0441\u043A\u0430\u0444\u0430\u043D\u0434\u0440\u0430."
+    price: 2
+    payment: 2
+    itemPrefab: {fileID: 4399115358373694237, guid: 7e7f4b07525f61d4abe93eb4ea100d41, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 1, y: 1, z: 1}
+  - id: 4
+    title: "\u0414\u0440\u0435\u043B\u044C"
+    mark: DR
+    description: "\u0414\u043E\u0431\u044B\u0432\u0430\u0435\u0442 \u0440\u0443\u0434\u0443 \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u043A\u0438\u0440\u043A\u0438. \u041D\u0443\u0436\u0435\u043D \u0437\u0430\u0440\u044F\u0434. U \u0441 \u0437\u0430\u0440\u044F\u0436\u0435\u043D\u043D\u044B\u043C \u0430\u043A\u043A\u0443\u043C\u0443\u043B\u044F\u0442\u043E\u0440\u043E\u043C \u2014 \u0437\u0430\u0440\u044F\u0434\u0438\u0442\u044C \u0431\u0443\u0440."
+    price: 4
+    payment: 2
+    itemPrefab: {fileID: 3571619811169397863, guid: 9807fcf81d32c9d4d88723cadbb4401f, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 1, y: 1, z: 1}
+  - id: 5
+    title: "\u041F\u0443\u0441\u0442\u043E\u0439 \u0430\u043A\u043A\u0443\u043C\u0443\u043B\u044F\u0442\u043E\u0440"
+    mark: BAT
+    description: "\u0417\u0430\u0440\u044F\u0434\u0438\u0442\u0435 \u043D\u0430 \u0441\u0442\u0430\u043D\u0446\u0438\u0438. E \u043D\u0430 \u0433\u043D\u0435\u0437\u0434\u043E \u2014 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u043B\u0438 \u0437\u0430\u0431\u0440\u0430\u0442\u044C. U \u2014 \u0437\u0430\u0440\u044F\u0434\u0438\u0442\u044C \u0434\u0440\u0435\u043B\u044C."
+    price: 1
+    payment: 2
+    itemPrefab: {fileID: 4124446122712322299, guid: 60c54e645e53abf4bbea64600d55eee7, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 1, y: 1, z: 1}
+  - id: 6
+    title: "\u041F\u043B\u043E\u0449\u0430\u0434\u043A\u0430"
+    mark: PAD
+    description: "B \u2014 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430 \u0433\u0440\u0443\u043D\u0442. \u041D\u0443\u0436\u043D\u0430 \u0434\u043B\u044F \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u043F\u0435\u0447\u0438 \u0438 \u0434\u0440\u0443\u0433\u0438\u0445 \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432."
+    price: 2
+    payment: 1
+    itemPrefab: {fileID: 5500534355234423024, guid: c0e4605d348896f45ac500c2f616ab99, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 1.8, y: 0.18, z: 1.8}
+  - id: 7
+    title: "\u0417\u0430\u0440\u044F\u0434\u043D\u0430\u044F \u0441\u0442\u0430\u043D\u0446\u0438\u044F"
+    mark: PWR
+    description: "\u041D\u0430 \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0443. \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u043F\u0430\u043D\u0435\u043B\u044C \u043F\u0440\u043E\u0432\u043E\u0434\u043E\u043C. \u0417\u0430\u043F\u0430\u0441 \u044D\u043D\u0435\u0440\u0433\u0438\u0438 \u0438 \u0437\u0430\u0440\u044F\u0434\u043A\u0430 \u0434\u0432\u0443\u0445 \u0430\u043A\u043A\u0443\u043C\u0443\u043B\u044F\u0442\u043E\u0440\u043E\u0432."
+    price: 4
+    payment: 2
+    itemPrefab: {fileID: 1914523561232039351, guid: b824c0c4c9df20647b0b0369046f30b5, type: 3}
+    placedModel: {fileID: 919132149155446097, guid: 0732a5316541f0242b22cd2651bf6e93, type: 3}
+    footprint: {x: 1.5, y: 1.7, z: 0.9}
+  saucerPrefab: {fileID: 3854178770342571262, guid: dd0d42dba1bd0d941bf7b0b44dac45b5, type: 3}
+  saucerEffects: {fileID: 7400000, guid: 6f9db1ba73c856248b62d4c7d589c68f, type: 2}
+  warpMaterial: {fileID: 2100000, guid: c35ed100eb6cf0742812157b0b515dff, type: 2}
+  orePrefab: {fileID: 2630555445925020070, guid: 3c2efee3f4976fd45bfa29f56cc6dcc2, type: 3}
+  ingotPrefab: {fileID: 5434646106785618616, guid: 5ca2bd21350a4cd40a1f20e3a3674ce5, type: 3}
+  filledOxygen: {fileID: 7852504403664532836, guid: f144e85bcf667f1448ac5d9f9fb62437, type: 3}
+  filledMethane: {fileID: 4685008706400041736, guid: 3cc01ecc4c2192e49884217b6b028d11, type: 3}
+  chargedBattery: {fileID: 5433956589567613212, guid: f31b0a98e1215bf46aff9b28e53de38f, type: 3}
+  orePerIngot: 2
+  smeltSeconds: 5
+  deliverySeconds: 30
+  saucerHoverHeight: 12

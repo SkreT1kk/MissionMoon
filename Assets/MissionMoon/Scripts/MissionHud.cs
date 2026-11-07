@@ -9,7 +9,7 @@ namespace MissionMoon
         static readonly Color Amber = new Color32(255, 178, 77, 255);
         static readonly Color Ink = new Color32(15, 19, 25, 235);
         static readonly Color White = new Color32(247, 244, 236, 255);
-        static readonly Color Muted = new Color32(210, 213, 218, 255);
+        static readonly Color Muted = new Color32(183, 197, 197, 255);
         static readonly Vector2 TopLeft = new Vector2(0, 1);
         static readonly Vector2 BottomCenter = new Vector2(.5f, 0);
         static readonly Vector2 TopCenter = new Vector2(.5f, 1);
@@ -28,6 +28,15 @@ namespace MissionMoon
         UnityEngine.UI.Image throwFill, aimDot;
         GameObject throwReady;
         RightHandInventory throwInventory;
+        LunarEconomy economy;
+        TextMeshProUGUI supplyBalance, supplyNotice;
+        RectTransform missionRegion, compassRegion, inventoryRegion, controlsRegion, deliveryRegion, interactionRegion;
+        RectTransform suitRegion, compactSuitRegion;
+        TextMeshProUGUI compactOxygen;
+        MoonCrashDirector director;
+        SupplyTablet tablet;
+        UnityEngine.UI.Image deliveryProgress;
+        readonly TextMeshProUGUI[] slotKeys = new TextMeshProUGUI[3];
         [SerializeField] TextMeshProUGUI[] itemNames = new TextMeshProUGUI[3];
         [field: SerializeField] public AstronautStatusGraphic BodyStatus { get; private set; }
 
@@ -43,15 +52,10 @@ namespace MissionMoon
             var shell = parent.Find("Tank shell");
             var cap = parent.Find("Tank cap");
             if (!shell || !cap) return false;
-            bool changed = false;
-            var layers = new[] { shell, cap, oxygenFill };
-            for (int i = 0; i < layers.Length; i++)
-            {
-                if (layers[i].GetSiblingIndex() == i) continue;
-                layers[i].SetSiblingIndex(i);
-                changed = true;
-            }
-            return changed;
+            if (oxygenFill.GetSiblingIndex() > shell.GetSiblingIndex() &&
+                oxygenFill.GetSiblingIndex() > cap.GetSiblingIndex()) return false;
+            oxygenFill.SetAsLastSibling();
+            return true;
         }
 
         public static MissionHud Create(TextMeshProUGUI style)
@@ -60,10 +64,9 @@ namespace MissionMoon
             var existing = canvas.GetComponentInChildren<MissionHud>(true);
             if (existing)
             {
-                if (!existing.selectedRingSprite || existing.oxygenFill.parent.Find("Tank interior") ||
-                    existing.oxygenFill.GetComponent<UnityEngine.UI.Image>().type != UnityEngine.UI.Image.Type.Filled)
-                    existing.ApplyHudStyle();
+                existing.ApplyHudStyle();
                 existing.EnsureThrowMeter();
+                existing.ApplyLayout();
                 return existing;
             }
             var go = new GameObject("Mission HUD", typeof(RectTransform), typeof(MissionHud));
@@ -157,6 +160,174 @@ namespace MissionMoon
             action = Label("Interaction", "", new Vector2(.5f, .5f), 0, -100, 600, 42, 26, White, TextAlignmentOptions.Center);
             ApplyHudStyle();
             EnsureThrowMeter();
+            ApplyLayout();
+        }
+
+        public void ApplyLayout()
+        {
+            EnsureThrowMeter();
+            director = FindAnyObjectByType<MoonCrashDirector>();
+            foreach (var text in GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                text.fontStyle = FontStyles.Normal;
+                text.outlineWidth = .08f;
+                text.color = Muted;
+                text.textWrappingMode = TextWrappingModes.Normal;
+                text.overflowMode = TextOverflowModes.Ellipsis;
+            }
+
+            missionRegion = Region("Mission region", TopLeft, 40, -40, 380, 142);
+            Move("Mission ring", missionRegion, 34, -39, 48, 48, true);
+            Style("Mission number", missionRegion, 10, -22, 48, 32, 18, White, TextAlignmentOptions.Center);
+            Caption(missionRegion, "Mission caption", "ЗАДАНИЕ", 76, -15, 260);
+            Style("Mission title", missionRegion, 76, -36, 280, 44, 20, White);
+            Style("Current step", missionRegion, 20, -88, 340, 44, 16, Muted);
+
+            var resources = Region("Resources region", Vector2.one, -40, -40, 316, 78);
+            Caption(resources, "Resources caption", "РЕСУРСЫ", 20, -13, 276);
+            Style("Supply balance", resources, 20, -38, 276, 28, 19, White);
+            deliveryRegion = Region("Delivery region", Vector2.one, -40, -130, 316, 92);
+            Caption(deliveryRegion, "Delivery caption", "ЛУННАЯ ДОСТАВКА", 20, -13, 276);
+            Style("Supply notice", deliveryRegion, 20, -37, 276, 38, 16, White);
+            var progress = transform.GetComponentsInChildren<UnityEngine.UI.Image>(true);
+            foreach (var image in progress) if (image.name == "Delivery progress") deliveryProgress = image;
+            if (!deliveryProgress) deliveryProgress = Image("Delivery progress", TopLeft, 0, 0, 276, 2, Amber);
+            Move("Delivery progress", deliveryRegion, 20, -80, 276, 2);
+            deliveryProgress.type = UnityEngine.UI.Image.Type.Simple;
+
+            var suit = Region("Suit region", Vector2.zero, 40, 40, 400, 212);
+            suitRegion = suit;
+            Move("Astronaut body status", suit, 12, -10, 96, 192);
+            Caption(suit, "Suit caption", "СКАФАНДР", 130, -20, 210);
+            Style("Oxygen title", suit, 130, -52, 178, 22, 13, Amber);
+            Style("Oxygen value", suit, 126, -80, 180, 60, 42, White);
+            Style("Suit status", suit, 130, -161, 246, 34, 13, Muted);
+            Move("Tank shell", suit, 352, -102, 54, 94, true);
+            Move("Tank cap", suit, 352, -47, 34, 24, true);
+            Move("Tank fill", suit, 352, -103, 42, 80, true);
+            RestoreOxygenFillOrder();
+
+            compactSuitRegion = Region("Compact suit region", TopLeft, 40, -40, 164, 78);
+            Caption(compactSuitRegion, "Compact suit caption", "КИСЛОРОД", 20, -13, 124);
+            var compactValue = FindElement("Compact oxygen value");
+            compactOxygen = compactValue ? compactValue.GetComponent<TextMeshProUGUI>()
+                : Label("Compact oxygen value", "", TopLeft, 0, 0, 124, 32, 24, White, TextAlignmentOptions.Left);
+            At(compactOxygen.rectTransform, compactSuitRegion, 20, -35, 124, 32);
+            compactOxygen.fontStyle = FontStyles.Normal;
+            compactOxygen.outlineWidth = .08f;
+
+            inventoryRegion = Region("Inventory region", BottomCenter, 0, 40, 328, 146);
+            for (int i = 0; i < rings.Length; i++)
+            {
+                float x = 64 + i * 100;
+                Move($"Slot {i + 1}", inventoryRegion, x, -49, 76, 76, true);
+                slotKeys[i] = Style($"Slot key {i + 1}", inventoryRegion, x - 10, -86, 20, 18, 12, White, TextAlignmentOptions.Center);
+                Style($"Slot item {i + 1}", inventoryRegion, x - 45, -111, 90, 31, 13, Muted, TextAlignmentOptions.Top);
+                itemNames[i].enableAutoSizing = true;
+                itemNames[i].fontSizeMin = 11;
+                itemNames[i].fontSizeMax = 13;
+            }
+            Move("Filter cartridge", inventoryRegion, 64, -49, 38, 26, true);
+            Move("Solar panel inventory", inventoryRegion, 164, -49, 38, 26, true);
+
+            controlsRegion = Region("Controls region", BottomRight, -40, 40, 292, 174);
+            Caption(controlsRegion, "Controls caption", "УПРАВЛЕНИЕ", 20, -14, 250);
+            var controls = Style("Controls", controlsRegion, 20, -40, 252, 98, 16, Muted);
+            controls.text = "<color=#FFB24D>SHIFT</color>   Струя кислорода\n"
+                + "<color=#FFB24D>ПРОБЕЛ</color>   Заряд прыжка\n"
+                + "<color=#FFB24D>Q</color>   Бросить / удержать\n"
+                + "<color=#FFB24D>TAB</color>   Планшет";
+            controls.lineSpacing = 5;
+            Style("Hatch control", controlsRegion, 20, -143, 252, 23, 14, Amber);
+
+            compassRegion = Region("Navigation region", TopCenter, 0, -30, 380, 72, false);
+            Move("Compass baseline", compassRegion, 190, -24, 336, 1, true);
+            int tick = 0;
+            foreach (var image in GetComponentsInChildren<UnityEngine.UI.Image>(true))
+                if (image.name == "Compass tick")
+                {
+                    int index = tick++ - 12;
+                    float height = index % 4 == 0 ? 10 : 4;
+                    At(image.rectTransform, compassRegion, 190 + index * 14, -24 + height * .5f, 1, height, true);
+                    image.color = new Color(1, 1, 1, .4f);
+                }
+            Move("Heading index", compassRegion, 190, -21, 2, 12, true);
+            Style("Heading", compassRegion, 150, -37, 80, 22, 14, White, TextAlignmentOptions.Center);
+            Style("Capsule bearing", compassRegion, 125, -1, 130, 20, 12, Amber, TextAlignmentOptions.Center);
+
+            interactionRegion = Region("Interaction region", BottomCenter, 0, 276, 640, 64);
+            Style("Interaction", interactionRegion, 16, -10, 608, 44, 17, White, TextAlignmentOptions.Center);
+            var jump = transform.parent.Find("Jump Charge") as RectTransform;
+            if (jump) { jump.anchoredPosition = new Vector2(0, 210); jump.sizeDelta = new Vector2(220, 6); }
+            SelectSlot(selectedSlot);
+        }
+
+        RectTransform Region(string name, Vector2 anchor, float x, float y, float width, float height, bool plate = true)
+        {
+            var rect = transform.Find(name) as RectTransform;
+            if (!rect)
+            {
+                rect = new GameObject(name, typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+                rect.SetParent(transform, false);
+            }
+            rect.pivot = anchor;
+            Place(rect, anchor, x, y, width, height);
+            if (plate && !rect.Find("Plate"))
+            {
+                var background = new GameObject("Plate", typeof(RectTransform), typeof(HudPlateGraphic));
+                var fill = background.GetComponent<HudPlateGraphic>();
+                fill.color = new Color(.045f, .075f, .085f, .72f);
+                fill.raycastTarget = false;
+                var area = (RectTransform)background.transform;
+                area.SetParent(rect, false);
+                area.anchorMin = Vector2.zero;
+                area.anchorMax = Vector2.one;
+                area.offsetMin = area.offsetMax = Vector2.zero;
+                area.SetAsFirstSibling();
+            }
+            return rect;
+        }
+
+        RectTransform FindElement(string name)
+        {
+            foreach (var rect in GetComponentsInChildren<RectTransform>(true))
+                if (rect.name == name) return rect;
+            return null;
+        }
+
+        void Move(string name, Transform parent, float x, float y, float width, float height, bool center = false)
+        {
+            var rect = FindElement(name);
+            if (rect) At(rect, parent, x, y, width, height, center);
+        }
+
+        static void At(RectTransform rect, Transform parent, float x, float y, float width, float height, bool center = false)
+        {
+            rect.SetParent(parent, false);
+            rect.pivot = center ? Vector2.one * .5f : TopLeft;
+            Place(rect, TopLeft, x, y, width, height);
+        }
+
+        TextMeshProUGUI Style(string name, Transform parent, float x, float y, float width, float height, int size,
+            Color color, TextAlignmentOptions alignment = TextAlignmentOptions.TopLeft)
+        {
+            var label = FindElement(name).GetComponent<TextMeshProUGUI>();
+            At(label.rectTransform, parent, x, y, width, height);
+            label.fontSize = size;
+            label.color = color;
+            label.alignment = alignment;
+            return label;
+        }
+
+        void Caption(Transform parent, string name, string text, float x, float y, float width)
+        {
+            var rect = FindElement(name);
+            var label = rect ? rect.GetComponent<TextMeshProUGUI>() : Label(name, text, TopLeft, 0, 0, width, 18, 11, Muted, TextAlignmentOptions.TopLeft);
+            At(label.rectTransform, parent, x, y, width, 18);
+            label.fontSize = 12;
+            label.characterSpacing = 2;
+            label.outlineWidth = .08f;
+            label.fontStyle = FontStyles.Normal;
         }
 
         public void ApplyHudStyle()
@@ -260,6 +431,12 @@ namespace MissionMoon
 
         void EnsureThrowMeter()
         {
+            if (!supplyBalance)
+            {
+                economy = FindAnyObjectByType<LunarEconomy>();
+                supplyBalance = Label("Supply balance", "", TopLeft, 252, -215, 352, 26, 18, Amber, TextAlignmentOptions.Left);
+                supplyNotice = Label("Supply notice", "", TopLeft, 296, -248, 440, 34, 18, White, TextAlignmentOptions.Left);
+            }
             if (throwMeter) return;
             const float ringSize = 112f;
             var center = new Vector2(.5f, .5f);
@@ -327,7 +504,7 @@ namespace MissionMoon
             filterIcon.gameObject.SetActive(mission && mission.Carrying);
             hatchKey.text = nearDoor ? (hatchOpen ? "F  Закрыть люк" : "F  Открыть люк") : "";
             action.text = prompt.Trim();
-            action.rectTransform.anchoredPosition = new Vector2(0,power && power.PilotSeated ? 125 : -100);
+            if (interactionRegion) interactionRegion.anchoredPosition = new Vector2(0, 276);
             int degrees = Mathf.RoundToInt(eye.eulerAngles.y) % 360;
             heading.SetText("{0:000}°", degrees);
             bool returning = panel || (mission && mission.Carrying);
@@ -337,7 +514,7 @@ namespace MissionMoon
                 var toTarget = (panel ? panel : capsule).position - eye.position;
                 float bearing = Mathf.Atan2(toTarget.x,toTarget.z) * Mathf.Rad2Deg;
                 float offset = Mathf.DeltaAngle(eye.eulerAngles.y,bearing);
-                capsuleMarker.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(offset*4,-225,225),-26);
+                capsuleMarker.rectTransform.anchoredPosition = new Vector2(125 + Mathf.Clamp(offset * 2.6f, -125, 125), -1);
                                 string target = panel ? (power && power.Carrying ? "УСТАНОВКА" : "ПАНЕЛЬ") : "КАПСУЛА";
                 capsuleMarker.text = offset < -56 ? "‹  " + target : offset > 56 ? target + "  ›" : "|  " + target;
             }
@@ -345,11 +522,41 @@ namespace MissionMoon
 
         void LateUpdate()
         {
+            if (!tablet) tablet = FindAnyObjectByType<SupplyTablet>();
+            bool tabletOpen = tablet && tablet.IsOpen;
+            if (missionRegion) missionRegion.gameObject.SetActive(!tabletOpen);
+            if (compassRegion) compassRegion.gameObject.SetActive(!tabletOpen);
+            if (inventoryRegion) inventoryRegion.gameObject.SetActive(!tabletOpen);
+            if (controlsRegion)
+            {
+                controlsRegion.gameObject.SetActive(!tabletOpen);
+                controlsRegion.sizeDelta = new Vector2(292, string.IsNullOrEmpty(hatchKey.text) ? 146 : 174);
+            }
+            if (suitRegion) suitRegion.gameObject.SetActive(!tabletOpen);
+            if (compactSuitRegion) compactSuitRegion.gameObject.SetActive(tabletOpen);
+            if (compactOxygen)
+            {
+                compactOxygen.text = oxygenValue.text;
+                compactOxygen.color = oxygenValue.color;
+            }
+            if (economy && supplyBalance)
+            {
+                supplyBalance.SetText("РУДА  <color=#FFB24D>{0}</color>   /   СЛИТКИ  <color=#FFB24D>{1}</color>", (float)economy.RawIron, (float)economy.Ingots);
+                supplyNotice.text = economy.Status;
+                if (deliveryRegion) deliveryRegion.gameObject.SetActive(!string.IsNullOrWhiteSpace(supplyNotice.text));
+                if (deliveryProgress)
+                {
+                    deliveryProgress.gameObject.SetActive(economy.DeliveryBusy);
+                    float progress = 1 - Mathf.Clamp01((float)economy.DeliverySecondsRemaining / Mathf.Max(6, economy.Catalog.deliverySeconds));
+                    deliveryProgress.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 276 * progress);
+                }
+            }
             if (!throwMeter) return;
             bool show=throwInventory && throwInventory.ShowThrowCharge;
             throwMeter.gameObject.SetActive(show);
             aimDot.gameObject.SetActive(throwInventory && throwInventory.Holding);
             if (action) action.gameObject.SetActive(!show);
+            if (interactionRegion) interactionRegion.gameObject.SetActive(!show && !tabletOpen && !string.IsNullOrWhiteSpace(action.text));
             if (!show) return;
             float amount = throwInventory.ThrowCharge01;
             bool full = Mathf.Approximately(amount, 1f);
@@ -364,7 +571,9 @@ namespace MissionMoon
             {
                 bool selected = i == selectedSlot;
                 rings[i].sprite = selected ? selectedRingSprite : idleRingSprite;
-                rings[i].color = Color.white;
+                rings[i].color = selected ? Color.white : new Color(1, 1, 1, .38f);
+                if (slotKeys[i]) slotKeys[i].color = selected ? Amber : Muted;
+                if (itemNames[i]) itemNames[i].color = selected ? White : Muted;
             }
         }
 

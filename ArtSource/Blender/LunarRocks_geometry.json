@@ -63,9 +63,9 @@
     "name": "MM_IronOre_A",
     "resource": "iron",
     "lod_triangles": [
-      1824,
-      874,
-      364
+      760,
+      760,
+      760
     ],
     "nonmanifold_edges": 0
   },
@@ -73,9 +73,9 @@
     "name": "MM_IronOre_B",
     "resource": "iron",
     "lod_triangles": [
-      2154,
-      1032,
-      430
+      694,
+      694,
+      694
     ],
     "nonmanifold_edges": 0
   },
@@ -83,9 +83,9 @@
     "name": "MM_IronOre_C",
     "resource": "iron",
     "lod_triangles": [
-      960,
-      922,
-      380
+      794,
+      794,
+      794
     ],
     "nonmanifold_edges": 0
   },
@@ -93,9 +93,9 @@
     "name": "MM_IronOre_D",
     "resource": "iron",
     "lod_triangles": [
-      1684,
-      808,
-      336
+      688,
+      688,
+      688
     ],
     "nonmanifold_edges": 0
   }

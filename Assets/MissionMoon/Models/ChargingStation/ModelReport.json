@@ -1,0 +1,26 @@
+{
+  "meshes": 36,
+  "triangles": 30082,
+  "markers": [
+    "MM_ChargingStation",
+    "Body",
+    "Dock_A",
+    "BatteryDock_A",
+    "BatteryApproach_A",
+    "Dock_B",
+    "BatteryDock_B",
+    "BatteryApproach_B",
+    "ControlModule",
+    "ScreenDemo",
+    "ScreenCenter",
+    "ScreenRight",
+    "ScreenTop",
+    "ServiceHatch",
+    "PowerInput",
+    "InteractionPoint",
+    "SocketOutward",
+    "SocketConnect",
+    "MM_PowerSocket"
+  ],
+  "size_notes": "1.46m main body width; existing 0.54 x 0.74 x 0.40m batteries; two open docks; UI plane separate"
+}

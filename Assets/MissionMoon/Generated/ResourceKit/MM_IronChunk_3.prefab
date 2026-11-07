@@ -80,15 +80,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MissionMoon.CarryableItem
   displayName: "\u0416\u0435\u043B\u0435\u0437\u043E 3"
-  grip: {x: -0.008702606, y: -0.064904645, z: 0.0071122646}
+  canMineIron: 0
+  material: 1
+  supplyItem: 0
+  charge: 0
+  emptyVisual: {fileID: 0}
+  filledVisual: {fileID: 0}
+  grip: {x: -0.0041772733, y: 0.0527374, z: 0.0034138875}
   gripAxis: {x: 0, y: 0, z: 1}
   palmDirection: {x: 0, y: 1, z: 0}
-  gripModel: {fileID: 6452847895367634865, guid: 50876d6f3c172334aabe949cef927fdb, type: 3}
+  gripModel: {fileID: 4725675136680286608, guid: c7bbb486198f2a8448019a468b8e6ebe, type: 3}
   gloveScale: 1
-  wrist: {x: 0, y: -0.14, z: -0.045}
+  wrist: {x: 0, y: -0.103, z: -0.09693892}
   heldEuler: {x: 0, y: 0, z: 0}
   heldScale: 0.45
-  viewPosition: {x: 0.28, y: -0.27, z: 0.68}
+  viewPosition: {x: 0.2436, y: -0.23490001, z: 0.5576}
   model: {fileID: 7090432796726709074}
 --- !u!65 &5020493837508012145
 BoxCollider:
@@ -109,8 +115,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.762626, y: 0.5001751, z: 0.40965}
-  m_Center: {x: -0.008702616, y: 0.1801829, z: 0.007112268}
+  m_Size: {x: 0.37026054, y: 0.24428406, z: 0.20083204}
+  m_Center: {x: -0.0041772723, y: 0.052737385, z: 0.0034138933}
 --- !u!54 &4777931473320206129
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -189,11 +195,11 @@ PrefabInstance:
     - target: {fileID: -5557101897951485154, guid: 7f65ae8078af7544491d91f27cf91d1d, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 872783f8b8bee5740a3f4d0c5e5ba751, type: 2}
+      objectReference: {fileID: 2100000, guid: d5de9880d5279244a812bce8d8744c1f, type: 2}
     - target: {fileID: -5557101897951485154, guid: 7f65ae8078af7544491d91f27cf91d1d, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 52b35d2ad6ee16b49aff8f533e58975a, type: 2}
+      objectReference: {fileID: 2100000, guid: dde58df004e9ef143ba9392614439bda, type: 2}
     - target: {fileID: 919132149155446097, guid: 7f65ae8078af7544491d91f27cf91d1d, type: 3}
       propertyPath: m_Name
       value: MM_IronChunk_3

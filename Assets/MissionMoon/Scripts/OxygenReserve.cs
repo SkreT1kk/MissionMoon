@@ -42,6 +42,11 @@ namespace MissionMoon
             if (pressurized && refillEnabled && Amount >= capacity) SuitLeak = false;
         }
 
+        public void AddReserve(float amount)
+        {
+            Amount = Mathf.Min(capacity, Amount + Mathf.Max(0, amount));
+        }
+
         public void StopThrust() => ThrustDirection = Vector3.zero;
 
         public Vector3 ApplyThrust(Vector3 velocity, Vector3 direction, float deltaTime)

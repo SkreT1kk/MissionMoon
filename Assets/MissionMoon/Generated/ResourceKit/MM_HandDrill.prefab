@@ -48,15 +48,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MissionMoon.CarryableItem
   displayName: "\u0411\u0443\u0440"
-  grip: {x: 0, y: 0.43, z: -0.3}
+  canMineIron: 1
+  material: 0
+  supplyItem: 4
+  charge: 0
+  emptyVisual: {fileID: 0}
+  filledVisual: {fileID: 0}
+  grip: {x: -0.000000026945573, y: 0.40999994, z: -0.33499986}
   gripAxis: {x: 0, y: 0.93, z: 0.36}
   palmDirection: {x: -1, y: 0, z: 0}
-  gripModel: {fileID: 7850536043458648841, guid: 7a265901eb82dd34391e4f69745db746, type: 3}
+  gripModel: {fileID: 8369612297164608555, guid: c94250be5d003e540b5ae808a30f64ea, type: 3}
   gloveScale: 1
-  wrist: {x: 0, y: -0.14, z: -0.089}
+  wrist: {x: 0, y: -0.103, z: -0.08810001}
   heldEuler: {x: -8, y: 0, z: -5}
   heldScale: 0.42
-  viewPosition: {x: 0.29, y: -0.29, z: 0.72}
+  viewPosition: {x: 0.2523, y: -0.2523, z: 0.59040004}
   model: {fileID: 2949751010260920230}
 --- !u!65 &320161548545996319
 BoxCollider:

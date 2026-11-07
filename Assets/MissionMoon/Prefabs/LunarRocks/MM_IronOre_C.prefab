@@ -183,19 +183,19 @@ PrefabInstance:
     - target: {fileID: -7412076864848417183, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: db4e78b50f714da4aba641025e786f53, type: 2}
+      objectReference: {fileID: 2100000, guid: d5de9880d5279244a812bce8d8744c1f, type: 2}
     - target: {fileID: -7412076864848417183, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 4ebe981222623744dadbda6f0d570613, type: 2}
+      objectReference: {fileID: 2100000, guid: dde58df004e9ef143ba9392614439bda, type: 2}
     - target: {fileID: -6699177316198767130, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: db4e78b50f714da4aba641025e786f53, type: 2}
+      objectReference: {fileID: 2100000, guid: d5de9880d5279244a812bce8d8744c1f, type: 2}
     - target: {fileID: -6699177316198767130, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 4ebe981222623744dadbda6f0d570613, type: 2}
+      objectReference: {fileID: 2100000, guid: dde58df004e9ef143ba9392614439bda, type: 2}
     - target: {fileID: 919132149155446097, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: m_Name
       value: MM_IronOre_C
@@ -203,11 +203,11 @@ PrefabInstance:
     - target: {fileID: 7451112368920547818, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: db4e78b50f714da4aba641025e786f53, type: 2}
+      objectReference: {fileID: 2100000, guid: d5de9880d5279244a812bce8d8744c1f, type: 2}
     - target: {fileID: 7451112368920547818, guid: b980371de7953c849aef8a3a950061d2, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 4ebe981222623744dadbda6f0d570613, type: 2}
+      objectReference: {fileID: 2100000, guid: dde58df004e9ef143ba9392614439bda, type: 2}
     m_RemovedComponents:
     - {fileID: 4742473837712756890, guid: b980371de7953c849aef8a3a950061d2, type: 3}
     m_RemovedGameObjects: []
