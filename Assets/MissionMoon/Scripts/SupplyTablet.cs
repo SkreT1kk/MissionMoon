@@ -13,6 +13,10 @@ namespace MissionMoon
         const string LayerName = "TabletView";
         const float ScreenWidth = 1000f;
         const float ScreenHeight = 586f;
+        const float ContentScale = .92f;
+        const float CardWidth = 940f;
+        const float CardHeight = 52f;
+        const float HoverScale = 1.016f;
 
         static readonly Color ScreenColor = new Color32(13, 30, 35, 255);
         static readonly Color PanelColor = new Color32(25, 47, 52, 255);
@@ -21,18 +25,38 @@ namespace MissionMoon
         static readonly Color Pale = new Color32(246, 238, 218, 255);
         static readonly Color Muted = new Color32(167, 192, 189, 255);
 
+<<<<<<< Updated upstream
         LunarEconomy economy;
         SupplyCatalog Catalog => economy.Catalog;
         Image[] rows, highlights;
         Image checkout;
         TextMeshProUGUI checkoutLabel, walletLabel, statusLabel;
+=======
+        static readonly (string Icon, string Name, string Summary, string Price)[] Catalog =
+        {
+            ("01-Furnace", "Печь", "Переплавляет руду", "3 руды"),
+            ("02-CH4", "Пустой баллон CH4", "Для метана", "2 слитка"),
+            ("03-O2", "Пустой баллон O2", "Для кислорода", "2 слитка"),
+            ("04-Drill", "Дрель", "Добывает руду", "4 слитка"),
+            ("05-Battery", "Пустой аккумулятор", "Хранит заряд", "1 слиток"),
+            ("06-Platform", "Площадка", "Основание для модулей", "2 руды"),
+            ("07-Charging-Station", "Зарядная станция", "Заряжает аккумуляторы", "4 слитка")
+        };
+
+        readonly Image[] rows = new Image[Catalog.Length];
+        readonly Image[] highlights = new Image[Catalog.Length];
+        readonly Image[] orderButtons = new Image[Catalog.Length];
+>>>>>>> Stashed changes
         Camera playerCamera, deviceCamera;
         Transform pivot;
         UniversalAdditionalCameraData cameraData;
         TMP_FontAsset font;
-        TextMeshProUGUI itemTitle, itemDescription, itemPrice, itemMark;
+        Material displayFont;
+        Texture2D casingWear, displayGrain;
+        TextMeshProUGUI orderStatus;
         float progress;
         int selection, layer, layerMask;
+        int hoveredCard = -1;
         bool cameraPreviouslySawLayer;
 
         public bool IsOpen { get; private set; }
@@ -93,6 +117,7 @@ namespace MissionMoon
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
             }
+            ApplyCasingWear(housing);
             BuildScreen(displayRight.magnitude * 2f);
             foreach (var child in pivot.GetComponentsInChildren<Transform>(true))
                 child.gameObject.layer = layer;
@@ -156,6 +181,7 @@ namespace MissionMoon
                         Select(selection + 1);
                     if (keys.enterKey.wasPressedThisFrame) economy.TryOrder(selection);
                     ReadPointer(Mouse.current);
+                    if (keys.enterKey.wasPressedThisFrame) ShowOrderStatus();
                 }
             }
             return wasOpen || IsOpen;
@@ -163,6 +189,7 @@ namespace MissionMoon
 
         void ReadPointer(Mouse mouse)
         {
+            hoveredCard = -1;
             if (mouse == null || !deviceCamera.enabled) return;
             Vector2 pointer = mouse.position.ReadValue();
             if (RectTransformUtility.RectangleContainsScreenPoint(checkout.rectTransform, pointer, deviceCamera) &&
@@ -170,9 +197,33 @@ namespace MissionMoon
                 economy.TryOrder(selection);
             for (int i = 0; i < rows.Length; i++)
             {
-                bool hovered = RectTransformUtility.RectangleContainsScreenPoint(rows[i].rectTransform, pointer, deviceCamera);
-                if (hovered && mouse.leftButton.wasPressedThisFrame) Select(i);
-                rows[i].color = i == selection ? FocusColor : hovered ? Color.Lerp(PanelColor, FocusColor, .6f) : PanelColor;
+                if (!RectTransformUtility.RectangleContainsScreenPoint(rows[i].rectTransform, pointer, deviceCamera))
+                    continue;
+
+                hoveredCard = i;
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    Select(i);
+                    if (RectTransformUtility.RectangleContainsScreenPoint(orderButtons[i].rectTransform, pointer, deviceCamera))
+                        ShowOrderStatus();
+                }
+                break;
+            }
+        }
+
+        void UpdateCardHover()
+        {
+            for (int i = 0; i < rows.Length; i++)
+            {
+                bool hovered = IsOpen && i == hoveredCard;
+                Color baseColor = i == selection ? FocusColor : PanelColor;
+                rows[i].color = hovered ? Color.Lerp(baseColor, Muted, .16f) : baseColor;
+                orderButtons[i].color = hovered ? Color.Lerp(Accent, Pale, .18f) : Accent;
+
+                var card = rows[i].rectTransform;
+                float scale = Mathf.MoveTowards(card.localScale.x, hovered ? HoverScale : 1f,
+                    .22f * Time.unscaledDeltaTime);
+                card.localScale = new Vector3(scale, scale, 1f);
             }
         }
 
@@ -180,6 +231,7 @@ namespace MissionMoon
         {
             if (!IsOpen) return;
             IsOpen = false;
+            hoveredCard = -1;
             Cursor.lockState = Application.isFocused ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !Application.isFocused;
         }
@@ -194,7 +246,11 @@ namespace MissionMoon
         void LateUpdate()
         {
             if (!deviceCamera) return;
+<<<<<<< Updated upstream
             if (IsOpen || progress > 0) UpdateShop();
+=======
+            if (IsOpen || progress > 0f) UpdateCardHover();
+>>>>>>> Stashed changes
             progress = Mathf.MoveTowards(progress, IsOpen ? 1 : 0,
                 Time.unscaledDeltaTime / (IsOpen ? .26f : .19f));
             if (progress <= 0)
@@ -230,8 +286,83 @@ namespace MissionMoon
         void OnDestroy()
         {
             Close();
+            Destroy(displayFont);
+            Destroy(casingWear);
+            Destroy(displayGrain);
             if (cameraData && deviceCamera) cameraData.cameraStack.Remove(deviceCamera);
             if (playerCamera && cameraPreviouslySawLayer) playerCamera.cullingMask |= layerMask;
+        }
+
+        void ApplyCasingWear(Transform housing)
+        {
+            casingWear = new Texture2D(128, 128, TextureFormat.RGBA32, true)
+            {
+                name = "Tablet dust and wear",
+                wrapMode = TextureWrapMode.Repeat
+            };
+            var pixels = new Color[128 * 128];
+            for (int y = 0; y < 128; y++)
+            for (int x = 0; x < 128; x++)
+            {
+                float dust = Mathf.PerlinNoise(x * .046f, y * .046f);
+                float grain = Mathf.PerlinNoise(x * .63f, y * .63f);
+                float scuff = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.63f, .8f,
+                    Mathf.PerlinNoise(x * .42f + y * .18f, y * .034f)));
+                float shade = Mathf.Clamp01(.68f + .21f * dust + .14f * grain + .15f * scuff);
+                pixels[y * 128 + x] = new Color(shade, shade * .98f, shade * .94f, 1f);
+            }
+            casingWear.SetPixels(pixels);
+            casingWear.Apply(true, true);
+
+            var properties = new MaterialPropertyBlock();
+            foreach (var renderer in housing.GetComponentsInChildren<MeshRenderer>())
+            {
+                var materials = renderer.sharedMaterials;
+                for (int slot = 0; slot < materials.Length; slot++)
+                {
+                    var material = materials[slot];
+                    if (!material || (material.name != "Tablet_Ivory" && material.name != "Tablet_Orange"
+                        && material.name != "Tablet_Graphite" && material.name != "Tablet_Teal"
+                        && material.name != "Tablet_Metal")) continue;
+
+                    properties.Clear();
+                    renderer.GetPropertyBlock(properties, slot);
+                    properties.SetTexture("_BaseMap", casingWear);
+                    properties.SetFloat("_Smoothness", .24f);
+                    renderer.SetPropertyBlock(properties, slot);
+                }
+            }
+        }
+
+        void AddDisplayGrain(RectTransform screen)
+        {
+            const int width = 128;
+            const int height = 512;
+            displayGrain = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "Tablet scanlines and glass",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float u = x / (width - 1f) * 2f - 1f;
+                float v = y / (height - 1f) * 2f - 1f;
+                float edge = Mathf.SmoothStep(0f, .18f, (u * u + v * v) * .5f);
+                float scanline = y % 4 == 0 ? .12f : .015f;
+                float grain = Mathf.PerlinNoise(x * .81f, y * .72f) * .07f;
+                pixels[y * width + x] = new Color(.04f, .045f, .052f, edge + scanline + grain);
+            }
+            displayGrain.SetPixels(pixels);
+            displayGrain.Apply(false, true);
+
+            var overlay = new GameObject("Display scanlines", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+            Place(overlay, screen, 0, 0, ScreenWidth, ScreenHeight);
+            var image = overlay.GetComponent<UnityEngine.UI.RawImage>();
+            image.texture = displayGrain;
+            image.raycastTarget = false;
         }
 
         void BuildScreen(float width)
@@ -244,7 +375,11 @@ namespace MissionMoon
             rect.localScale = Vector3.one * (width / ScreenWidth);
             screen.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
 
+            displayFont = new Material(font.material);
+            displayFont.SetFloat("_OutlineSoftness", .12f);
+
             Panel(rect, "Display background", 0, 0, ScreenWidth, ScreenHeight, ScreenColor);
+<<<<<<< Updated upstream
             Panel(rect, "Header line", 34, 117, 932, 2, FocusColor);
             Panel(rect, "Signal lamp", 36, 31, 11, 11, Accent);
             Label(rect, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
@@ -252,9 +387,23 @@ namespace MissionMoon
             walletLabel = Label(rect, "Currency", "", 590, 54, 375, 52, 20, Pale, TextAlignmentOptions.Right);
             Label(rect, "Catalog", "КАТАЛОГ", 36, 135, 480, 34, 22, Muted);
             Label(rect, "Delivery", "ОРБИТАЛЬНАЯ ДОСТАВКА", 550, 135, 416, 34, 22, Muted);
+=======
+            var contentObject = new GameObject("Catalog content", typeof(RectTransform));
+            float inset = (1f - ContentScale) * .5f;
+            var content = Place(contentObject, rect, ScreenWidth * inset, ScreenHeight * inset,
+                ScreenWidth, ScreenHeight);
+            content.localScale = new Vector3(ContentScale, ContentScale, 1f);
+            Panel(content, "Header line", 34, 117, 932, 2, FocusColor);
+            Panel(content, "Signal lamp", 36, 31, 11, 11, Accent);
+            Label(content, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
+            Label(content, "Title", "Магазин", 34, 54, 620, 58, 46, Pale);
+            Label(content, "Currency", "РАСЧЁТ РУДОЙ И СЛИТКАМИ", 590, 57, 376, 45, 20, Muted, TextAlignmentOptions.Right);
+            Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 118, 550, 19, 17, Muted);
+>>>>>>> Stashed changes
 
             for (int i = 0; i < Catalog.products.Length; i++)
             {
+<<<<<<< Updated upstream
                 var product = Catalog.products[i];
                 float rowStep = Mathf.Min(52, 312f / Catalog.products.Length);
                 float rowHeight = rowStep - 4;
@@ -280,6 +429,37 @@ namespace MissionMoon
             Panel(rect, "Footer line", 34, 503, 932, 2, FocusColor);
             Label(rect, "Browse", "МЫШЬ / A / D   ВЫБОР", 34, 522, 490, 43, 22, Pale);
             Label(rect, "Close", "TAB   УБРАТЬ", 552, 522, 414, 43, 22, Pale, TextAlignmentOptions.Right);
+=======
+                var product = Catalog[i];
+                float y = 137 + (CardHeight + 4f) * i;
+                rows[i] = Panel(content, product.Name, 30, y, CardWidth, CardHeight, PanelColor);
+                var card = rows[i].rectTransform;
+                card.pivot = new Vector2(.5f, .5f);
+                card.anchoredPosition += new Vector2(CardWidth * .5f, -CardHeight * .5f);
+
+                highlights[i] = Panel(card, "Selection bar", 0, 0, 4, CardHeight, Accent);
+                Panel(card, "Icon background", 12, 3, 63, 46, ScreenColor);
+                var iconObject = new GameObject("Product icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                Place(iconObject, card, 19, 1, 49, 50);
+                var icon = iconObject.GetComponent<UnityEngine.UI.Image>();
+                icon.sprite = Resources.Load<Sprite>($"SupplyTablet/Icons/{product.Icon}");
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                icon.enabled = icon.sprite != null;
+
+                Label(card, "Product name", product.Name, 88, 0, 309, CardHeight, 27, Pale);
+                Label(card, "Summary", product.Summary, 405, 0, 256, CardHeight, 20, Muted);
+                Label(card, "Price", product.Price, 667, 0, 96, CardHeight, 23, Accent, TextAlignmentOptions.Right);
+                orderButtons[i] = Panel(card, "Order", 782, 4, 146, 44, Accent);
+                Label(card, "Order label", "Заказать", 782, 4, 146, 44, 24, ScreenColor, TextAlignmentOptions.Center);
+            }
+
+            Panel(content, "Footer line", 34, 533, 932, 2, FocusColor);
+            Label(content, "Browse", "МЫШЬ / A / D   ВЫБОР", 34, 539, 340, 34, 20, Pale);
+            orderStatus = Label(content, "Order status", "", 374, 539, 350, 34, 19, Accent, TextAlignmentOptions.Center);
+            Label(content, "Close", "TAB   УБРАТЬ", 724, 539, 242, 34, 22, Pale, TextAlignmentOptions.Right);
+            AddDisplayGrain(rect);
+>>>>>>> Stashed changes
             Select(0);
         }
 
@@ -291,6 +471,7 @@ namespace MissionMoon
                 rows[i].color = i == selection ? FocusColor : PanelColor;
                 highlights[i].enabled = i == selection;
             }
+<<<<<<< Updated upstream
             var product = Catalog.products[selection];
             itemMark.text = product.mark;
             itemTitle.text = product.title;
@@ -310,6 +491,14 @@ namespace MissionMoon
             checkoutLabel.color = allowed ? ScreenColor : Muted;
             checkoutLabel.text = allowed ? "ЗАКАЗАТЬ" : reason;
             statusLabel.text = economy.Status;
+=======
+            orderStatus.text = "";
+        }
+
+        void ShowOrderStatus()
+        {
+            orderStatus.text = "ДОСТАВКА НЕДОСТУПНА";
+>>>>>>> Stashed changes
         }
 
         static RectTransform Place(GameObject item, Transform parent, float x, float y, float width, float height)
@@ -339,6 +528,8 @@ namespace MissionMoon
             Place(item, parent, x, y, width, height);
             var label = item.GetComponent<TextMeshProUGUI>();
             label.font = font;
+            label.fontSharedMaterial = displayFont;
+            label.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(y * .041f) * .35f);
             label.fontSize = size;
             label.color = color;
             label.alignment = alignment;
