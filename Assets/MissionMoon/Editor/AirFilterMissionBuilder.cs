@@ -127,6 +127,8 @@ namespace MissionMoon.Editor
             ghost.name = "Filter placement silhouette";
             foreach (var renderer in ghost.GetComponentsInChildren<Renderer>(true))
             {
+                if (renderer.name.StartsWith("AF01 ", StringComparison.Ordinal))
+                    renderer.enabled = renderer.name == "AF01 lunar ceramic" || renderer.name == "AF01 petrol enamel";
                 renderer.sharedMaterial = green;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
@@ -185,6 +187,13 @@ namespace MissionMoon.Editor
 
         static void Cartridge(Transform parent, Material ivory, Material teal, Material beacon)
         {
+            var cartridge = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Modules/AirFilter/AF-01 Cartridge.prefab");
+            if (cartridge)
+            {
+                PrefabUtility.InstantiatePrefab(cartridge, parent);
+                return;
+            }
+
             Part("Filter housing",PrimitiveType.Cube,parent,Vector3.zero,new Vector3(.54f,.39f,.34f),ivory);
             Part("Filter grille",PrimitiveType.Cube,parent,new Vector3(0,0,-.177f),new Vector3(.41f,.27f,.02f),teal);
             for (int i = -2; i <= 2; i++)
