@@ -61,7 +61,7 @@ MonoBehaviour:
   gloveScale: 1
   wrist: {x: 0, y: -0.103, z: -0.06525003}
   heldEuler: {x: 0, y: 0, z: 0}
-  heldScale: 0.85
+  heldScale: 1
   viewPosition: {x: 0.2784, y: -0.1044, z: 0.738}
   model: {fileID: 9008881960522944656}
 --- !u!65 &2758731504009304137
@@ -83,8 +83,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.5500001, y: 0.7449999, z: 0.417}
-  m_Center: {x: 0, y: 0.36749992, z: -0.013499945}
+  m_Size: {x: 0.11972792, y: 0.16217686, z: 0.09077552}
+  m_Center: {x: 0, y: 0.07999999, z: -0.002938764}
 --- !u!54 &7028550674995609563
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -138,7 +138,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.2176871, y: 0.2176871, z: 0.2176871}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7618811962231096535}

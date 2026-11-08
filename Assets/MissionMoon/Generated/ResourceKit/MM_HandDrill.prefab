@@ -61,7 +61,7 @@ MonoBehaviour:
   gloveScale: 1
   wrist: {x: 0, y: -0.103, z: -0.08810001}
   heldEuler: {x: -8, y: 0, z: -5}
-  heldScale: 0.42
+  heldScale: 1
   viewPosition: {x: 0.2523, y: -0.2523, z: 0.59040004}
   model: {fileID: 2949751010260920230}
 --- !u!65 &320161548545996319
@@ -83,8 +83,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.95850015, y: 1.0069997, z: 2.41756}
-  m_Center: {x: 0.19825009, y: 0.51349986, z: 0.6662201}
+  m_Size: {x: 0.1672108, y: 0.17567158, z: 0.4217445}
+  m_Center: {x: 0.03458482, y: 0.08958029, z: 0.11622242}
 --- !u!54 &6772860266189736843
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -138,11 +138,42 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.17445047, y: 0.17445047, z: 0.17445047}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2302831345938832207}
   m_Father: {fileID: 5032925355167515553}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &8942731749104288033
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6072172312186427783}
+  m_Layer: 0
+  m_Name: Drill battery socket
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6072172312186427783
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8942731749104288033}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 7.811447e-11, y: -0.0039917985, z: 0.0020029994}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2302831345938832207}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1765399603528400036
 PrefabInstance:
@@ -417,8 +448,12 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2100000, guid: 84492139ccc58c04bb514f9e69492370, type: 2}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 4369559725892832478, guid: cfbfe78d133d3a247a1147aa6f9a6b40, type: 3}
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cfbfe78d133d3a247a1147aa6f9a6b40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6072172312186427783}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: cfbfe78d133d3a247a1147aa6f9a6b40, type: 3}
 --- !u!4 &2302831345938832207 stripped

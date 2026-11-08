@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -28,7 +28,7 @@ namespace MissionMoon
         public TMP_FontAsset Typeface => director.status.font;
         public int RawIron { get; private set; }
         public int Ingots { get; private set; }
-        public float DrillCharge { get; private set; }
+        public float DrillCharge => inventory && inventory.VisibleItem && inventory.VisibleItem.supplyItem == SupplyItemId.Drill ? inventory.VisibleItem.charge : 0;
         public bool DeliveryBusy => pending != null;
         public int DeliverySecondsRemaining => DeliveryBusy && !released ? Mathf.CeilToInt(Mathf.Max(0, dropAt - flightTime)) : 0;
         public string Status => DeliveryBusy
@@ -266,14 +266,32 @@ namespace MissionMoon
             }
             else if (item.supplyItem == SupplyItemId.Battery)
             {
-                if (item.charge > 0 && DrillCharge < 1)
+                if (!TryAim(3f, out var drillHit)) return false;
+                var drill = drillHit.collider.GetComponentInParent<CarryableItem>();
+                if (!drill || drill.supplyItem != SupplyItemId.Drill) return false;
+                if (item.charge <= 0) { Notify("АККУМУЛЯТОР ПУСТ"); return true; }
+                if (drill.charge > 0) { Notify("В ДРЕЛИ УЖЕ ЕСТЬ ЗАРЯД"); return true; }
+                drill.SetCharge(item.charge);
+                var previous = drill.model.transform.Find("Installed drill battery");
+                if (previous) Destroy(previous.gameObject);
+                var battery = Instantiate(item.model, drill.model.transform);
+                battery.name = "Installed drill battery";
+                var socket = drill.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Drill battery socket");
+                battery.transform.position = socket ? socket.position : drill.transform.position;
+                battery.transform.localRotation = Quaternion.identity;
+                var renderers = battery.GetComponentsInChildren<Renderer>();
+                if (renderers.Length > 0)
                 {
-                    float amount = Mathf.Min(1 - DrillCharge, item.charge);
-                    DrillCharge += amount;
-                    item.SetCharge(item.charge - amount);
-                    Notify("БУР ЗАРЯЖЕН");
+                    var b = renderers[0].bounds;
+                    foreach (var r in renderers) b.Encapsulate(r.bounds);
+                    battery.transform.localScale *= .16f / Mathf.Max(b.size.x, b.size.y, b.size.z);
+                    var after = renderers[0].bounds;
+                    foreach (var r in renderers) after.Encapsulate(r.bounds);
+                    battery.transform.position += (socket ? socket.position : drill.transform.position) - after.center;
                 }
-                else Notify(item.charge <= 0 ? "АККУМУЛЯТОР ПУСТ · ЗАРЯДИТЕ НА СТАНЦИИ" : "БУР УЖЕ ЗАРЯЖЕН");
+                foreach (var c in battery.GetComponentsInChildren<Collider>()) c.enabled = false;
+                inventory.ConsumeSelected(item);
+                Notify("АККУМУЛЯТОР УСТАНОВЛЕН В ДРЕЛЬ");
             }
             else if (item.supplyItem == SupplyItemId.MethaneTank)
             {
@@ -282,7 +300,7 @@ namespace MissionMoon
                 { item.SetCharge(0); Notify("МЕТАН · ПЛАВКА УСКОРЕНА"); }
                 else
                 {
-                    Notify("МЕТАН · УДЕРЖИВАЙ U У ОЗЕРА В ШАХТЕ · U НА ПЕЧЬ — ЗАПРАВИТЬ");
+                    Notify("МЕТАН · УДЕРЖИВАЙ E У ОЗЕРА В ШАХТЕ · E НА ПЕЧЬ — ЗАПРАВИТЬ");
                 }
             }
             else return false;
@@ -294,7 +312,7 @@ namespace MissionMoon
         internal bool ConsumeDrillCharge(float amount = .04f)
         {
             if (DrillCharge + .00001f < amount) { Notify("БУР РАЗРЯЖЕН · ЗАРЯДИТЕ АККУМУЛЯТОР"); return false; }
-            DrillCharge = Mathf.Max(0, DrillCharge - amount);
+            inventory.VisibleItem.SetCharge(Mathf.Max(0, DrillCharge - amount));
             return true;
         }
 
@@ -314,7 +332,7 @@ namespace MissionMoon
                 if (structure) { structure.gameObject.SetActive(false); Destroy(structure.gameObject); }
             structures.Clear();
             RawIron = Ingots = 0;
-            DrillCharge = 0;
+
             notice = "";
             noticeUntil = 0;
         }

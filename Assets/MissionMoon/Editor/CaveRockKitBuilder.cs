@@ -114,6 +114,49 @@ namespace MissionMoon.Editor
             barrier.rocks=rocks.ToArray();mine.rubble=barrier;EditorUtility.SetDirty(mine);EditorUtility.SetDirty(barrier);
         }
 
+        public static void InstallEntranceRubble(MethaneMine mine)
+        {
+            const string name = "Rubble • sealed cave mouth";
+            var previous = mine.transform.Find(name);
+            if (previous) Object.DestroyImmediate(previous.gameObject);
+            var root = new GameObject(name);
+            root.transform.SetParent(mine.transform, false);
+            root.transform.localPosition = mine.passageFloor[3];
+            var direction = mine.passageFloor[8] - mine.passageFloor[0];
+            direction.y = 0;
+            root.transform.localRotation = Quaternion.LookRotation(direction);
+            var barrier = root.AddComponent<CaveRubbleBarrier>();
+            barrier.director = mine.director;
+            barrier.dustMaterial = DustMaterial();
+            var rocks = new System.Collections.Generic.List<CaveRubbleRock>();
+            var material = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/MissionMoon/Generated/MethaneMine/Cave • blue basalt.mat");
+            for (int layer = 0; layer < 2; layer++)
+            for (int row = 0; row < 3; row++)
+            for (int column = 0; column < (layer == 0 ? 5 : 4); column++)
+            {
+                int index = rocks.Count;
+                var mesh = Rock(index);
+                var go = new GameObject("Entrance rock " + (index + 1));
+                go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = new Vector3(
+                    (column - (layer == 0 ? 2f : 1.5f)) * 1.65f,
+                    .65f + row * 1.5f, layer * 1.1f);
+                go.transform.localRotation = Quaternion.Euler(
+                    Mathf.Sin(index * 2.1f) * 8, index * 53, Mathf.Cos(index) * 8);
+                var size = mesh.bounds.size;
+                go.transform.localScale = new Vector3(2.4f / size.x, 2.25f / size.y, 1.8f / size.z);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial = material;
+                go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                var rock = go.AddComponent<CaveRubbleRock>();
+                rock.barrier = barrier;
+                rock.cutsRequired = 6;
+                rocks.Add(rock);
+            }
+            barrier.rocks = rocks.ToArray();
+            EditorUtility.SetDirty(barrier);
+        }
         static Material DustMaterial()
         {
             string texturePath=Generated+"SoftStoneDust.png";

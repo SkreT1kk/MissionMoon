@@ -34,22 +34,23 @@ namespace MissionMoon
                 return wasActive;
             }
             if (keys == null) return Active;
-            if (Active && (keys.bKey.wasPressedThisFrame || keys.escapeKey.wasPressedThisFrame ||
+            if (Active && (keys.escapeKey.wasPressedThisFrame ||
                 mouse != null && mouse.rightButton.wasPressedThisFrame))
             {
                 Cancel();
                 return true;
             }
-            if (!Active && keys.bKey.wasPressedThisFrame)
+            bool began = false;
+            if (!Active && keys.eKey.wasPressedThisFrame)
             {
                 var held = inventory.VisibleItem;
                 var entry = held ? economy.Catalog.Find(held.supplyItem) : null;
-                if (entry != null && entry.Placeable) Begin(held, entry);
+                if (entry != null && entry.Placeable) { Begin(held, entry); began = true; }
             }
             if (!Active) return wasActive;
             if (keys.tKey.wasPressedThisFrame) yaw += 45;
             UpdatePreview();
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            if (!began && keys.eKey.wasPressedThisFrame)
                 TryPlace();
             return true;
         }
@@ -121,10 +122,10 @@ namespace MissionMoon
             }
             ghost.transform.SetPositionAndRotation(point + Vector3.up * .015f, rotation);
             ghostMaterial.SetColor("_BaseColor", valid ? new Color(.3f, 1, .65f) : new Color(1, .3f, .2f));
-            Hint = valid ? "ЛКМ — ПОСТАВИТЬ · T — ПОВЕРНУТЬ · B / ПКМ — ОТМЕНА" :
+            Hint = valid ? "E — ПОСТАВИТЬ · T — ПОВЕРНУТЬ · ESC / ПКМ — ОТМЕНА" :
                 (product.id == SupplyItemId.Platform
-                    ? "НУЖНО СВОБОДНОЕ РОВНОЕ МЕСТО · B / ПКМ — ОТМЕНА"
-                    : "НУЖНА СВОБОДНАЯ ПЛОЩАДКА · B / ПКМ — ОТМЕНА");
+                    ? "НУЖНО СВОБОДНОЕ РОВНОЕ МЕСТО · ESC / ПКМ — ОТМЕНА"
+                    : "НУЖНА СВОБОДНАЯ ПЛОЩАДКА · ESC / ПКМ — ОТМЕНА");
         }
 
         internal bool TryPlace()

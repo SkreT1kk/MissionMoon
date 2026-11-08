@@ -18,12 +18,15 @@ namespace MissionMoon
         Vector3 leftViewNozzle, rightViewNozzle;
         ParticleSystem leftJet, rightJet;
         float pose;
+        RightHandInventory inventory;
+        public float PresentationPose => pose;
 
         CharacterController playerCollider;
 
         void Start()
         {
             oxygen = GetComponent<OxygenReserve>();
+            inventory = GetComponent<RightHandInventory>();
             playerCollider = GetComponent<CharacterController>();
             visual = GetComponent<AstronautPlayerVisual>();
             filterMission = FindAnyObjectByType<AirFilterMission>();
@@ -116,7 +119,8 @@ namespace MissionMoon
             if (!visual) return;
             bool inControl = visual.animator.gameObject.activeInHierarchy && visual.view.transform.parent == visual.eye;
             bool firing = inControl && oxygen.Thrusting;
-            pose = inControl ? Mathf.MoveTowards(pose,firing ? 1 : 0,Time.deltaTime*9) : 0;
+            bool canRaiseHands = firing && (!inventory || !inventory.BlocksThrustHands);
+            pose = inControl ? Mathf.MoveTowards(pose,canRaiseHands ? 1 : 0,Time.deltaTime*6) : 0;
             bool viewArms = inControl && visual.IsFirstPerson && pose > .001f;
             PoseViewArm(leftView,-1,viewArms);
             PoseViewArm(rightView,1,viewArms);
@@ -127,8 +131,9 @@ namespace MissionMoon
                 AimArm(rightUpperArm,rightForearm,rightHand,aim+visual.eye.right*.25f,pose*.82f);
             }
             var exhaust = visual.eye.forward;
-            UpdateJet(leftJet,leftHand,leftForearm,leftNozzle,viewArms ? leftView : null,leftViewNozzle,exhaust,firing);
-            UpdateJet(rightJet,rightHand,rightForearm,rightNozzle,viewArms ? rightView : null,rightViewNozzle,exhaust,firing);
+            bool showExhaust = firing && (!visual.IsFirstPerson || viewArms);
+            UpdateJet(leftJet,leftHand,leftForearm,leftNozzle,viewArms ? leftView : null,leftViewNozzle,exhaust,showExhaust);
+            UpdateJet(rightJet,rightHand,rightForearm,rightNozzle,viewArms ? rightView : null,rightViewNozzle,exhaust,showExhaust);
             if (firing && filterMission)
             {
                 if (leftJet && filterMission.TryPushWithJet(leftJet.transform.position,exhaust,playerCollider,Time.deltaTime)) return;

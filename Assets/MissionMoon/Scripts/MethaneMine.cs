@@ -33,6 +33,7 @@ namespace MissionMoon
             if (!director) director = FindAnyObjectByType<MoonCrashDirector>();
             reserve = director.player.GetComponent<OxygenReserve>();
             inventory = director.player.GetComponent<RightHandInventory>();
+            oxygenPockets = System.Array.FindAll(oxygenPockets ?? System.Array.Empty<Transform>(), pocket => pocket);
             pocketPositions = new Vector3[oxygenPockets.Length];
             pocketScales = new Vector3[oxygenPockets.Length];
             gas = new float[oxygenPockets.Length];
@@ -47,12 +48,13 @@ namespace MissionMoon
 
         public void ResetState()
         {
-            if (rubble) rubble.ResetState();
+            foreach (var barrier in GetComponentsInChildren<CaveRubbleBarrier>(true)) barrier.ResetState();
             Filling = false;
             Hint = oxygenHint = "";
             if (gas == null) return;
             for (int i = 0; i < gas.Length; i++)
             {
+                if (!oxygenPockets[i]) continue;
                 gas[i] = pocketCapacity;
                 respawn[i] = 0;
                 oxygenPockets[i].gameObject.SetActive(true);
@@ -74,7 +76,7 @@ namespace MissionMoon
                 && point.y >= BottomY - .4f && point.y <= LakeY + 1.5f;
         }
 
-        // Called before the generic U action, so extraction never also spends a tank in the same frame.
+        // Called before the generic E action, so extraction never also spends a tank in the same frame.
         internal bool ProcessInput(Keyboard keys, bool allowed)
         {
             Filling = false;
@@ -91,7 +93,7 @@ namespace MissionMoon
                 Hint = "БАЛЛОН CH4 ЗАПОЛНЕН";
                 return true;
             }
-            if (keys != null && keys.uKey.isPressed)
+            if (keys != null && keys.eKey.isPressed)
             {
                 director.player.GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
                 var oldModel = item.model;
@@ -100,7 +102,7 @@ namespace MissionMoon
                 Filling = true;
             }
             Hint = item.charge >= .9999f ? "БАЛЛОН CH4 ЗАПОЛНЕН" :
-                $"УДЕРЖИВАЙ U — НАБРАТЬ МЕТАН · {item.charge * 100:0}%";
+                $"УДЕРЖИВАЙ E — НАБРАТЬ МЕТАН · {item.charge * 100:0}%";
             return true;
         }
 
@@ -114,6 +116,7 @@ namespace MissionMoon
             for (int i = 0; i < oxygenPockets.Length; i++)
             {
                 var pocket = oxygenPockets[i];
+                if (!pocket) continue;
                 if (gas[i] <= .001f)
                 {
                     respawn[i] -= dt;

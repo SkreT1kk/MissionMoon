@@ -6,6 +6,7 @@ namespace MissionMoon
     [DefaultExecutionOrder(30)]
     public sealed class RightHandInventory : MonoBehaviour
     {
+        [SerializeField] CarryableItem startingPickaxe;
         [SerializeField] Mesh bodyWithoutHand;
         Mesh bodyWithHand;
         Transform sleeve;
@@ -40,6 +41,9 @@ namespace MissionMoon
         OxygenReserve oxygen;
         Transform hand, forearm, upperArm, glove, heldModel;
         CarryableItem displayed;
+        PalmThrustEffects thrustEffects;
+        float equipPose;
+        public bool BlocksThrustHands => glove && equipPose > .001f;
         bool Available => director && director.InControl && !visual.IsSeated;
         public CarryableItem VisibleItem => Available && !director.TabletInUse && !director.WiringInUse && !oxygen.Thrusting ? slots[Selected] : null;
 
@@ -52,6 +56,7 @@ namespace MissionMoon
             visual = GetComponent<AstronautPlayerVisual>();
             oxygen = GetComponent<OxygenReserve>();
             movement = GetComponent<FirstPersonPlayer>();
+            thrustEffects = GetComponent<PalmThrustEffects>();
             character = GetComponent<CharacterController>();
             ownerColliders = GetComponentsInChildren<Collider>(true);
             items.AddRange(FindObjectsByType<CarryableItem>(FindObjectsInactive.Include));
@@ -209,7 +214,7 @@ namespace MissionMoon
                 if(pressed)visual.ForceFirstPerson();
                 if (pressed && Time.time >= miningSwingUntil)
                 {
-                    if (!economy.ConsumeDrillCharge(.015f)) return "ДРЕЛЬ РАЗРЯЖЕНА · U — ЗАРЯДИТЬ АККУМУЛЯТОРОМ";
+                    if (!economy.ConsumeDrillCharge(.015f)) return "ДРЕЛЬ РАЗРЯЖЕНА · E — ЗАРЯДИТЬ АККУМУЛЯТОРОМ";
                     miningSwingDuration = .18f;
                     miningSwingUntil = Time.time + miningSwingDuration;
                     rubble.Cut(hit.point, hit.normal);
@@ -226,7 +231,7 @@ namespace MissionMoon
             if (pressed && Time.time >= miningSwingUntil)
             {
                 bool drill = tool.supplyItem == SupplyItemId.Drill;
-                if (drill && (!economy || !economy.ConsumeDrillCharge())) return "БУР РАЗРЯЖЕН · U — ЗАРЯДКА АККУМУЛЯТОРОМ";
+                if (drill && (!economy || !economy.ConsumeDrillCharge())) return "БУР РАЗРЯЖЕН · E — ЗАРЯДКА АККУМУЛЯТОРОМ";
                 miningSwingDuration = drill ? .14f : .28f;
                 miningSwingUntil = Time.time + miningSwingDuration;
                 rock.MineIron(hit.collider, this);
@@ -296,6 +301,7 @@ namespace MissionMoon
             if (glove) Destroy(glove.gameObject);
             heldModel = glove = null;
             displayed = null;
+            equipPose = 0;
         }
 
         internal bool ConsumeSelected(CarryableItem item)
@@ -339,29 +345,47 @@ namespace MissionMoon
             items.RemoveAll(item => !item);
             foreach(var item in items) if(item) item.ResetItem();
             for(int i=0;i<slots.Length;i++) slots[i]=null;
-            Selected=0;
+            Selected=2;
+            if (startingPickaxe && !items.Exists(item => item && item.canMineIron && item.supplyItem == SupplyItemId.None))
+                items.Add(Instantiate(startingPickaxe));
+            foreach (var item in items)
+            {
+                if (!item || !item.canMineIron || item.supplyItem != SupplyItemId.None) continue;
+                slots[2] = item;
+                item.Store(transform);
+                break;
+            }
         }
 
         void LateUpdate()
         {
-            var item=VisibleItem;
-            if(item!=displayed)
+            var requested = VisibleItem;
+            bool waitingForThrust = thrustEffects && thrustEffects.PresentationPose > .001f;
+            bool changing = requested != displayed || waitingForThrust;
+            if (displayed && !displayed.Stored) equipPose = 0;
+            equipPose = Mathf.MoveTowards(equipPose, changing ? 0 : requested ? 1 : 0, Time.deltaTime * 5f);
+            if (changing && equipPose <= .001f)
             {
                 if(heldModel) Destroy(heldModel.gameObject);
                 if(glove) Destroy(glove.gameObject);
                 heldModel=glove=null;
-                displayed=item;
-                if(item && item.gripModel)
+                displayed = waitingForThrust ? null : requested;
+                var itemToCreate = displayed;
+                if(itemToCreate && itemToCreate.gripModel)
                 {
-                    heldModel=Instantiate(item.model).transform;
-                    heldModel.name="Equipped • "+item.displayName;
-                    glove=Instantiate(item.gripModel).transform;
-                    glove.name="Right grip • "+item.displayName;
+                    heldModel=Instantiate(itemToCreate.model).transform;
+                    heldModel.name="Equipped • "+itemToCreate.displayName;
+                    glove=Instantiate(itemToCreate.gripModel).transform;
+                    glove.name="Right grip • "+itemToCreate.displayName;
                 }
             }
-            if(bodyWithoutHand) visual.body.sharedMesh=item ? bodyWithoutHand : bodyWithHand;
-            if(sleeve) sleeve.gameObject.SetActive(item && visual.IsFirstPerson);
-            if(!item || !heldModel || !glove || !hand) return;
+            var item = displayed;
+            bool showing = item && equipPose > .001f;
+            if (heldModel) heldModel.gameObject.SetActive(showing);
+            if (glove) glove.gameObject.SetActive(showing);
+            if(bodyWithoutHand) visual.body.sharedMesh=showing ? bodyWithoutHand : bodyWithHand;
+            if(sleeve) sleeve.gameObject.SetActive(showing && visual.IsFirstPerson);
+            if(!showing || !heldModel || !glove || !hand) return;
 
             float viewScale=visual.IsFirstPerson ? .76f : 1f;
             float scale=item.heldScale*viewScale;
@@ -373,6 +397,9 @@ namespace MissionMoon
                 : 0f;
             if (swing > 0f)
                 rotation = Quaternion.AngleAxis(item.supplyItem == SupplyItemId.Drill ? Mathf.Sin(Time.time * 94) * 1.5f : 44f * swing, viewRotation * Vector3.right) * rotation;
+            float lowered = 1 - Mathf.SmoothStep(0, 1, equipPose);
+            if (visual.IsFirstPerson)
+                rotation = Quaternion.AngleAxis(lowered * 18, viewRotation * Vector3.right) * rotation;
             var axis=rotation*item.gripAxis.normalized;
             var palmForward=Vector3.ProjectOnPlane(rotation*item.palmDirection,axis).normalized;
             if(palmForward.sqrMagnitude<.01f) palmForward=rotation*Vector3.right;
@@ -381,7 +408,7 @@ namespace MissionMoon
             if(visual.IsFirstPerson)
             {
                 Vector3 swingReach = new Vector3(-.12f, -.045f, .12f) * swing;
-                gripPosition = visual.view.transform.TransformPoint(item.viewPosition + swingReach);
+                gripPosition = visual.view.transform.TransformPoint(item.viewPosition + swingReach + new Vector3(0, -.9f, -.08f) * lowered);
             }
             else
             {

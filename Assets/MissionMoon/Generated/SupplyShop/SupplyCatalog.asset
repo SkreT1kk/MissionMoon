@@ -76,6 +76,15 @@ MonoBehaviour:
     itemPrefab: {fileID: 1914523561232039351, guid: b824c0c4c9df20647b0b0369046f30b5, type: 3}
     placedModel: {fileID: 919132149155446097, guid: 0732a5316541f0242b22cd2651bf6e93, type: 3}
     footprint: {x: 1.5, y: 1.7, z: 0.9}
+  - id: 8
+    title: "\u041C\u043E\u043B\u043E\u0442\u043E\u043A"
+    mark: HAM
+    description: "\u0420\u0443\u0447\u043D\u043E\u0439 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u0434\u043B\u044F \u0434\u043E\u0431\u044B\u0447\u0438"
+    price: 1
+    payment: 2
+    itemPrefab: {fileID: 1668478712119342749, guid: c03fb76e79d6dca4ebee922d3238e422, type: 3}
+    placedModel: {fileID: 0}
+    footprint: {x: 1, y: 1, z: 1}
   saucerPrefab: {fileID: 3854178770342571262, guid: dd0d42dba1bd0d941bf7b0b44dac45b5, type: 3}
   saucerEffects: {fileID: 7400000, guid: 6f9db1ba73c856248b62d4c7d589c68f, type: 2}
   warpMaterial: {fileID: 2100000, guid: c35ed100eb6cf0742812157b0b515dff, type: 2}

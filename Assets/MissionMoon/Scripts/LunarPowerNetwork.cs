@@ -23,7 +23,7 @@ namespace MissionMoon
         public IReadOnlyList<PowerCable> Cables => cables;
 
         void Awake() { director = GetComponent<MoonCrashDirector>(); economy = GetComponent<LunarEconomy>(); }
-        void Start() { foreach (var node in FindObjectsByType<PowerDevice>(FindObjectsSortMode.None)) Register(node); }
+        void Start() { foreach (var node in FindObjectsByType<PowerDevice>()) Register(node); }
         internal void Register(PowerDevice device) { if (!devices.Contains(device)) devices.Add(device); }
         internal void Unregister(PowerDevice device)
         {

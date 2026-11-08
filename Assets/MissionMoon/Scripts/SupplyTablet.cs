@@ -15,7 +15,7 @@ namespace MissionMoon
         const float ScreenHeight = 586f;
         const float ContentScale = .92f;
         const float CardWidth = 940f;
-        const float CardHeight = 52f;
+        const float CardHeight = 44f;
         const float HoverScale = 1.016f;
 
         static readonly Color ScreenColor = new Color32(13, 30, 35, 255);
@@ -25,28 +25,10 @@ namespace MissionMoon
         static readonly Color Pale = new Color32(246, 238, 218, 255);
         static readonly Color Muted = new Color32(167, 192, 189, 255);
 
-<<<<<<< Updated upstream
         LunarEconomy economy;
         SupplyCatalog Catalog => economy.Catalog;
-        Image[] rows, highlights;
-        Image checkout;
-        TextMeshProUGUI checkoutLabel, walletLabel, statusLabel;
-=======
-        static readonly (string Icon, string Name, string Summary, string Price)[] Catalog =
-        {
-            ("01-Furnace", "Печь", "Переплавляет руду", "3 руды"),
-            ("02-CH4", "Пустой баллон CH4", "Для метана", "2 слитка"),
-            ("03-O2", "Пустой баллон O2", "Для кислорода", "2 слитка"),
-            ("04-Drill", "Дрель", "Добывает руду", "4 слитка"),
-            ("05-Battery", "Пустой аккумулятор", "Хранит заряд", "1 слиток"),
-            ("06-Platform", "Площадка", "Основание для модулей", "2 руды"),
-            ("07-Charging-Station", "Зарядная станция", "Заряжает аккумуляторы", "4 слитка")
-        };
-
-        readonly Image[] rows = new Image[Catalog.Length];
-        readonly Image[] highlights = new Image[Catalog.Length];
-        readonly Image[] orderButtons = new Image[Catalog.Length];
->>>>>>> Stashed changes
+        Image[] rows, highlights, orderButtons;
+        TextMeshProUGUI walletLabel;
         Camera playerCamera, deviceCamera;
         Transform pivot;
         UniversalAdditionalCameraData cameraData;
@@ -90,6 +72,7 @@ namespace MissionMoon
             economy = owner;
             rows = new Image[Catalog.products.Length];
             highlights = new Image[Catalog.products.Length];
+            orderButtons = new Image[Catalog.products.Length];
             playerCamera = camera;
             font = typeface;
             layer = viewLayer;
@@ -181,7 +164,7 @@ namespace MissionMoon
                         Select(selection + 1);
                     if (keys.enterKey.wasPressedThisFrame) economy.TryOrder(selection);
                     ReadPointer(Mouse.current);
-                    if (keys.enterKey.wasPressedThisFrame) ShowOrderStatus();
+
                 }
             }
             return wasOpen || IsOpen;
@@ -192,9 +175,6 @@ namespace MissionMoon
             hoveredCard = -1;
             if (mouse == null || !deviceCamera.enabled) return;
             Vector2 pointer = mouse.position.ReadValue();
-            if (RectTransformUtility.RectangleContainsScreenPoint(checkout.rectTransform, pointer, deviceCamera) &&
-                mouse.leftButton.wasPressedThisFrame)
-                economy.TryOrder(selection);
             for (int i = 0; i < rows.Length; i++)
             {
                 if (!RectTransformUtility.RectangleContainsScreenPoint(rows[i].rectTransform, pointer, deviceCamera))
@@ -205,7 +185,7 @@ namespace MissionMoon
                 {
                     Select(i);
                     if (RectTransformUtility.RectangleContainsScreenPoint(orderButtons[i].rectTransform, pointer, deviceCamera))
-                        ShowOrderStatus();
+                        economy.TryOrder(selection);
                 }
                 break;
             }
@@ -246,11 +226,12 @@ namespace MissionMoon
         void LateUpdate()
         {
             if (!deviceCamera) return;
-<<<<<<< Updated upstream
-            if (IsOpen || progress > 0) UpdateShop();
-=======
-            if (IsOpen || progress > 0f) UpdateCardHover();
->>>>>>> Stashed changes
+            if (IsOpen || progress > 0f)
+            {
+                UpdateCardHover();
+                walletLabel.text = $"РУДА {economy.RawIron}   |   СЛИТКИ {economy.Ingots}";
+                orderStatus.text = economy.Status;
+            }
             progress = Mathf.MoveTowards(progress, IsOpen ? 1 : 0,
                 Time.unscaledDeltaTime / (IsOpen ? .26f : .19f));
             if (progress <= 0)
@@ -379,15 +360,6 @@ namespace MissionMoon
             displayFont.SetFloat("_OutlineSoftness", .12f);
 
             Panel(rect, "Display background", 0, 0, ScreenWidth, ScreenHeight, ScreenColor);
-<<<<<<< Updated upstream
-            Panel(rect, "Header line", 34, 117, 932, 2, FocusColor);
-            Panel(rect, "Signal lamp", 36, 31, 11, 11, Accent);
-            Label(rect, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
-            Label(rect, "Title", "Магазин", 34, 54, 620, 58, 46, Pale);
-            walletLabel = Label(rect, "Currency", "", 590, 54, 375, 52, 20, Pale, TextAlignmentOptions.Right);
-            Label(rect, "Catalog", "КАТАЛОГ", 36, 135, 480, 34, 22, Muted);
-            Label(rect, "Delivery", "ОРБИТАЛЬНАЯ ДОСТАВКА", 550, 135, 416, 34, 22, Muted);
-=======
             var contentObject = new GameObject("Catalog content", typeof(RectTransform));
             float inset = (1f - ContentScale) * .5f;
             var content = Place(contentObject, rect, ScreenWidth * inset, ScreenHeight * inset,
@@ -397,61 +369,32 @@ namespace MissionMoon
             Panel(content, "Signal lamp", 36, 31, 11, 11, Accent);
             Label(content, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
             Label(content, "Title", "Магазин", 34, 54, 620, 58, 46, Pale);
-            Label(content, "Currency", "РАСЧЁТ РУДОЙ И СЛИТКАМИ", 590, 57, 376, 45, 20, Muted, TextAlignmentOptions.Right);
+            walletLabel = Label(content, "Currency", "", 590, 57, 376, 45, 20, Muted, TextAlignmentOptions.Right);
             Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 118, 550, 19, 17, Muted);
->>>>>>> Stashed changes
 
             for (int i = 0; i < Catalog.products.Length; i++)
             {
-<<<<<<< Updated upstream
                 var product = Catalog.products[i];
-                float rowStep = Mathf.Min(52, 312f / Catalog.products.Length);
-                float rowHeight = rowStep - 4;
-                float y = 173 + rowStep * i;
-                rows[i] = Panel(rect, product.title, 34, y, 492, rowHeight, PanelColor);
-                highlights[i] = Panel(rect, "Selection bar", 34, y, 5, rowHeight, Accent);
-                Panel(rect, "Product badge", 46, y + 4, 48, rowHeight - 8, ScreenColor);
-                Label(rect, "Product mark", product.mark, 46, y + 4, 48, rowHeight - 8, 18, Accent, TextAlignmentOptions.Center);
-                Label(rect, "Product name", product.title, 107, y + 1, 404, 23, 20, Pale);
-                Label(rect, "Price", Price(product), 107, y + 23, 404, 17, 15, Muted);
-            }
-
-            Panel(rect, "Selected product", 550, 173, 416, 302, PanelColor);
-            Panel(rect, "Detail badge", 575, 196, 68, 58, ScreenColor);
-            itemMark = Label(rect, "Selected mark", "", 575, 196, 68, 58, 24, Accent, TextAlignmentOptions.Center);
-            itemPrice = Label(rect, "Selected price", "", 670, 196, 264, 58, 31, Accent, TextAlignmentOptions.Right);
-            itemTitle = Label(rect, "Selected title", "", 575, 266, 363, 40, 31, Pale);
-            itemDescription = Label(rect, "Selected description", "", 575, 313, 354, 79, 23, Muted, TextAlignmentOptions.TopLeft);
-            itemDescription.textWrappingMode = TextWrappingModes.Normal;
-            checkout = Panel(rect, "Order button", 575, 411, 366, 41, Accent);
-            checkoutLabel = Label(rect, "Order label", "ЗАКАЗАТЬ", 575, 411, 366, 41, 19, ScreenColor, TextAlignmentOptions.Center);
-            statusLabel = Label(rect, "Order status", "", 550, 480, 416, 22, 17, Muted);
-            Panel(rect, "Footer line", 34, 503, 932, 2, FocusColor);
-            Label(rect, "Browse", "МЫШЬ / A / D   ВЫБОР", 34, 522, 490, 43, 22, Pale);
-            Label(rect, "Close", "TAB   УБРАТЬ", 552, 522, 414, 43, 22, Pale, TextAlignmentOptions.Right);
-=======
-                var product = Catalog[i];
                 float y = 137 + (CardHeight + 4f) * i;
-                rows[i] = Panel(content, product.Name, 30, y, CardWidth, CardHeight, PanelColor);
+                rows[i] = Panel(content, product.title, 30, y, CardWidth, CardHeight, PanelColor);
                 var card = rows[i].rectTransform;
                 card.pivot = new Vector2(.5f, .5f);
                 card.anchoredPosition += new Vector2(CardWidth * .5f, -CardHeight * .5f);
 
                 highlights[i] = Panel(card, "Selection bar", 0, 0, 4, CardHeight, Accent);
-                Panel(card, "Icon background", 12, 3, 63, 46, ScreenColor);
+                Panel(card, "Icon background", 12, 3, 63, 38, ScreenColor);
                 var iconObject = new GameObject("Product icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                Place(iconObject, card, 19, 1, 49, 50);
+                Place(iconObject, card, 19, 1, 41, 42);
                 var icon = iconObject.GetComponent<UnityEngine.UI.Image>();
-                icon.sprite = Resources.Load<Sprite>($"SupplyTablet/Icons/{product.Icon}");
+                icon.sprite = Resources.Load<Sprite>($"SupplyTablet/Icons/{IconName(product.id)}");
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
                 icon.enabled = icon.sprite != null;
 
-                Label(card, "Product name", product.Name, 88, 0, 309, CardHeight, 27, Pale);
-                Label(card, "Summary", product.Summary, 405, 0, 256, CardHeight, 20, Muted);
-                Label(card, "Price", product.Price, 667, 0, 96, CardHeight, 23, Accent, TextAlignmentOptions.Right);
-                orderButtons[i] = Panel(card, "Order", 782, 4, 146, 44, Accent);
-                Label(card, "Order label", "Заказать", 782, 4, 146, 44, 24, ScreenColor, TextAlignmentOptions.Center);
+                Label(card, "Product name", product.title, 88, 0, 500, CardHeight, 27, Pale);
+                Label(card, "Price", Price(product), 603, 0, 160, CardHeight, 23, Accent, TextAlignmentOptions.Right);
+                orderButtons[i] = Panel(card, "Order", 782, 4, 146, 36, Accent);
+                Label(card, "Order label", "Заказать", 782, 4, 146, 36, 24, ScreenColor, TextAlignmentOptions.Center);
             }
 
             Panel(content, "Footer line", 34, 533, 932, 2, FocusColor);
@@ -459,7 +402,6 @@ namespace MissionMoon
             orderStatus = Label(content, "Order status", "", 374, 539, 350, 34, 19, Accent, TextAlignmentOptions.Center);
             Label(content, "Close", "TAB   УБРАТЬ", 724, 539, 242, 34, 22, Pale, TextAlignmentOptions.Right);
             AddDisplayGrain(rect);
->>>>>>> Stashed changes
             Select(0);
         }
 
@@ -471,35 +413,23 @@ namespace MissionMoon
                 rows[i].color = i == selection ? FocusColor : PanelColor;
                 highlights[i].enabled = i == selection;
             }
-<<<<<<< Updated upstream
-            var product = Catalog.products[selection];
-            itemMark.text = product.mark;
-            itemTitle.text = product.title;
-            itemDescription.text = product.description;
-            itemPrice.text = Price(product);
-            UpdateShop();
-        }
-
-        static string Price(SupplyCatalog.Product product) =>
-            $"{(product.payment == IronMaterial.Ore ? "РУДА" : "СЛИТКИ")} · {product.price}";
-
-        void UpdateShop()
-        {
-            walletLabel.text = $"РУДА  {economy.RawIron}   |   СЛИТКИ  {economy.Ingots}";
-            bool allowed = economy.CanOrder(selection, out string reason);
-            checkout.color = allowed ? Accent : PanelColor;
-            checkoutLabel.color = allowed ? ScreenColor : Muted;
-            checkoutLabel.text = allowed ? "ЗАКАЗАТЬ" : reason;
-            statusLabel.text = economy.Status;
-=======
             orderStatus.text = "";
         }
 
-        void ShowOrderStatus()
+        static string Price(SupplyCatalog.Product product) =>
+            $"{product.price} {(product.payment == IronMaterial.Ore ? "руды" : "слитков")}";
+
+        static string IconName(SupplyItemId id) => id switch
         {
-            orderStatus.text = "ДОСТАВКА НЕДОСТУПНА";
->>>>>>> Stashed changes
-        }
+            SupplyItemId.Furnace => "01-Furnace",
+            SupplyItemId.MethaneTank => "02-CH4",
+            SupplyItemId.OxygenTank => "03-O2",
+            SupplyItemId.Drill => "04-Drill",
+            SupplyItemId.Battery => "05-Battery",
+            SupplyItemId.Platform => "06-Platform",
+            SupplyItemId.ChargingStation => "07-Charging-Station",
+            _ => ""
+        };
 
         static RectTransform Place(GameObject item, Transform parent, float x, float y, float width, float height)
         {

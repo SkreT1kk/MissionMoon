@@ -82,7 +82,8 @@ namespace MissionMoon.Editor
                     for(int j=0;j<Profile.Length;j++)
                     {
                         var q=Profile[j];float n=(Mathf.PerlinNoise(i*.38f+12,j*2.71f)-.5f)*2;
-                        float y=q.y*h+(j<=5?n*.065f:n*.55f);
+                        float y=q.y*h+(j<=5?0:n*.55f);
+                        if (j <= 5 && t >= .53f && t <= .63f) y -= 12f;
                         rings[i][j]=p+right*(q.x*w+n*(j<=5?.06f:.25f))+Vector3.up*y;
                     }
                     route[i]=(rings[i][2]+rings[i][3])*.5f;
@@ -97,6 +98,14 @@ namespace MissionMoon.Editor
                 for(int j=0;j<Profile.Length;j++)cave.Triangle(back,rings[Sections][(j+1)%Profile.Length],rings[Sections][j]);
                 var shell=MeshObject("Cave • uneven floor walls and ceiling",root.transform,cave.Save("CaveInterior"),stone,true);
                 mine.passageFloor=route;
+                var chasm = new GameObject("Cave chasm • fatal fall");
+                chasm.transform.SetParent(root.transform, false);
+                chasm.transform.localPosition = Route(.58f) + Vector3.down * 6;
+                chasm.transform.localRotation = Quaternion.LookRotation(Route(.63f) - Route(.53f), Vector3.up);
+                var death = chasm.AddComponent<BoxCollider>();
+                death.isTrigger = true;
+                death.size = new Vector3(Width(.58f) * 2 + .5f, 5, Vector3.Distance(Route(.53f), Route(.63f)));
+                chasm.AddComponent<CaveFallTrigger>();
                 var shellCollider=shell.GetComponent<MeshCollider>();Physics.SyncTransforms();
                 // Cut the surface only where the real entrance intersects it, keeping the buried ceiling.
                 bool IsEntranceVoid(float x,float z)
@@ -216,6 +225,7 @@ namespace MissionMoon.Editor
                 }
                 CaveRockKitBuilder.ApplyModels(mine);
                 CaveRockKitBuilder.InstallRubble(mine);
+                CaveRockKitBuilder.InstallEntranceRubble(mine);
                 ArrangeOxygenPockets();
                 EditorUtility.SetDirty(mine);Physics.SyncTransforms();AssetDatabase.SaveAssets();
                 EditorSceneManager.MarkSceneDirty(director.gameObject.scene);EditorSceneManager.SaveScene(director.gameObject.scene);

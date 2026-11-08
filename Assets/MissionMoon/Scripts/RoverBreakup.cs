@@ -95,7 +95,7 @@ namespace MissionMoon
                 var part=flying[i];float age=Time.time-part.born;
                 if(!part.body||age>=part.lifetime){Remove(i);continue;}
                 if(age>part.lifetime-1.4f)part.body.transform.localScale=part.scale*Mathf.Clamp01((part.lifetime-age)/1.4f);
-                if(age>3.5f&&part.collider)part.collider.enabled=false;
+
             }
             if(flying.Count==0&&debrisRoot){Destroy(debrisRoot);debrisRoot=null;}
         }

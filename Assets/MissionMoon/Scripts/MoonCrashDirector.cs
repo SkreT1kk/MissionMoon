@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
 
@@ -261,6 +261,9 @@ namespace MissionMoon
             subtitle.text = t<3.2f ? "Отказ основного двигателя. Приготовиться к удару." : t<8.2f ? "Резервная тяга. Держим корпус над поверхностью." : t<10 ? "Контакт через три… два…" : t<12.5f ? "" : t<15 ? "" : "Корпус герметичен. Резерв кислорода ограничен.";
             hint.text = captured ? "МЫШЬ — ОБЗОР    ПРОБЕЛ — ПРОПУСТИТЬ    ESC — КУРСОР" : "ЩЕЛЧОК — ОБЗОР МЫШЬЮ    ПРОБЕЛ — ПРОПУСТИТЬ";
             if (crashStates) crashStates.EvaluateIntro(t);
+            if (!InControl)
+                player.transform.SetPositionAndRotation(spawn.position + Vector3.up * .03f,
+                    Quaternion.Euler(0, ship.eulerAngles.y, 0));
         }
         void BeginControl()
         {
@@ -280,7 +283,7 @@ namespace MissionMoon
             player.enabled = true; bars.SetActive(false); fade.color = Color.clear; subtitle.text = "";
             chapter.text = status.text = hint.text = "";
             hud.gameObject.SetActive(true);
-            hud.SelectSlot(0);
+            hud.SelectSlot(2);
             Capture(true);
         }
         void Capture(bool on) { captured = on; Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
@@ -299,15 +302,23 @@ namespace MissionMoon
             WiringInUse = powerNetwork && powerNetwork.Active;
             PlacementInUse = placement && placement.ReadInput(keys, Mouse.current, keys != null && !seated && !TabletInUse && !WiringInUse);
             bool mineControls = mine && mine.ProcessInput(keys, keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !seated);
-            if (!mineControls && keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !seated && keys.uKey.wasPressedThisFrame && economy)
-                economy.UsePortable(equipment.VisibleItem);
+            if (!mineControls && keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !seated && keys.eKey.wasPressedThisFrame && economy)
+                if (economy.UsePortable(equipment.VisibleItem)) keys = null;
             if (TabletInUse) keys = null;
-            if (keys != null && keys.gKey.wasPressedThisFrame)
+            if (keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !mineControls && keys.eKey.wasPressedThisFrame)
             {
-                if (shipPower && shipPower.PilotSeated) shipPower.LeavePilot();
-                else if (shipPower && shipPower.NearPilot(player.transform.position) && oxygen.InsideCabin) shipPower.EnterPilot();
+                if (shipPower && shipPower.PilotSeated)
+                {
+                    if (Vector3.Dot(view.transform.forward, shipPower.pilotSeat.forward) > .7f)
+                        shipPower.AttemptStart();
+                    else shipPower.LeavePilot();
+                    keys = null;
+                }
+                else if (shipPower && shipPower.NearPilot(player.transform.position) && oxygen.InsideCabin &&
+                    (!airFilterMission || !airFilterMission.CanInstallAt(player.transform.TransformPoint(player.center), true))) shipPower.EnterPilot();
                 else if (rover && rover.Riding) { if (rover.Grounded && !rover.Crashed) rover.Exit(player,rig,view); }
                 else if (rover && rover.IsNear(player.transform.position)) rover.Board(player,rig);
+                if (seated != ((rover && rover.Riding) || (shipPower && shipPower.PilotSeated))) keys = null;
             }
             bool riding = rover && rover.Riding;
             if (riding)
@@ -335,13 +346,18 @@ namespace MissionMoon
             else if (powerControls && keys != null && keys.escapeKey.wasPressedThisFrame)
                 rig.MovePlayer(Vector2.zero, false, Time.deltaTime);
             else if (!shipPower || !shipPower.PilotSeated) rig.Tick();
-            bool nearDoor = Vector3.Distance(player.transform.position,exitPoint.position)<7;
-            if (nearDoor && keys != null && keys.fKey.wasPressedThisFrame) HatchOpen = !HatchOpen;
+            bool nearDoor = !riding && !(shipPower && shipPower.PilotSeated) &&
+                !TabletInUse && !PlacementInUse && !WiringInUse &&
+                Vector3.Distance(player.transform.position, exitPoint.position) < 7f;
+            if (nearDoor && keys != null && keys.fKey.wasPressedThisFrame)
+            { HatchOpen = !HatchOpen; keys = null; }
             oxygen.InsideCabin = IsInsideCabin();
-            bool interact = keys != null && keys.eKey.wasPressedThisFrame && !powerControls && !WiringInUse && !PlacementInUse;
+            bool interact = keys != null && keys.eKey.wasPressedThisFrame && !mineControls && !powerControls && !WiringInUse && !PlacementInUse;
+            bool wasCarryingPanel = shipPower && shipPower.Carrying;
             string powerHint = shipPower && !riding
                 ? shipPower.Interact(player.transform.TransformPoint(player.center),oxygen.InsideCabin,interact,keys) : "";
-            bool powerAction = !string.IsNullOrEmpty(powerHint) && powerHint.StartsWith("E",System.StringComparison.Ordinal);
+            bool powerAction = (shipPower && wasCarryingPanel != shipPower.Carrying) ||
+                (!string.IsNullOrEmpty(powerHint) && powerHint.StartsWith("E",System.StringComparison.Ordinal));
             string filterHint = airFilterMission && !riding && (!shipPower || !shipPower.PilotSeated)
                 ? airFilterMission.UpdateInteraction(player.transform.TransformPoint(player.center),oxygen.InsideCabin,
                     interact && !powerAction)
@@ -390,15 +406,15 @@ namespace MissionMoon
             {
                 var heldSupply = equipment.VisibleItem;
                 if (heldSupply.supplyItem == SupplyItemId.Furnace || heldSupply.supplyItem == SupplyItemId.Platform || heldSupply.supplyItem == SupplyItemId.ChargingStation)
-                    filterHint = "B — УСТАНОВИТЬ";
+                    filterHint = "E — УСТАНОВИТЬ";
                 else if (heldSupply.supplyItem == SupplyItemId.OxygenTank || heldSupply.supplyItem == SupplyItemId.MethaneTank || heldSupply.supplyItem == SupplyItemId.Battery)
-                    filterHint = $"U — ИСПОЛЬЗОВАТЬ / ЗАПРАВИТЬ · {heldSupply.charge * 100:0}%";
+                    filterHint = $"E — ИСПОЛЬЗОВАТЬ / ЗАПРАВИТЬ · {heldSupply.charge * 100:0}%";
             }
             if (PlacementInUse) filterHint = placement.Hint;
             if (powerControls && !string.IsNullOrEmpty(powerNetwork.Hint)) filterHint = powerNetwork.Hint;
-            if (riding) filterHint = "WASD — УПРАВЛЕНИЕ    V — КАМЕРА    G — ВЫЙТИ";
+            if (riding) filterHint = "WASD — УПРАВЛЕНИЕ    V — КАМЕРА    E — ВЫЙТИ";
             else if (string.IsNullOrEmpty(filterHint) && rover && rover.IsNear(player.transform.position))
-                filterHint = "G — СЕСТЬ В ЛУНОХОД";
+                filterHint = "E — СЕСТЬ В ЛУНОХОД";
             if (hud.BodyStatus)
             {
                 float legDamage = rig.LegsInjured ? Mathf.PingPong(Time.time * 3f, 1f) : 0f;
@@ -420,6 +436,16 @@ namespace MissionMoon
                 Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
             if (player.transform.position.y < -20 && (!mine || !mine.ContainsSafeDepth(player.transform.position))) rig.Teleport(spawn.position+Vector3.up*.1f);
         }
+        public void EndCaveFall()
+        {
+            if (suitOxygenDepleted) return;
+            suitOxygenDepleted = true;
+            player.GetComponent<FirstPersonPlayer>().CancelJumpCharge();
+            oxygen.StopThrust();
+            fade.color = new Color(.12f, .14f, .17f, .88f);
+            subtitle.text = "ПАДЕНИЕ В ПРОПАСТЬ    •    R — НАЧАТЬ ЗАНОВО";
+        }
+
         void UpdateSuitAlarm(Transform eye)
         {
             if (!oxygen.SuitLeak)

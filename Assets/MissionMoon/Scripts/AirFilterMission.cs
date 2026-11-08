@@ -107,7 +107,7 @@ namespace MissionMoon
                 if (jetObstructions[i].collider != source) return false;
             }
 
-            var outward = Vector3.ProjectOnPlane(landingPoint.position-jammedPoint.position,Vector3.up).normalized;
+            var outward = direction.normalized;
             pushTime += deltaTime;
             recoveryFilter.transform.position = jammedPoint.position+outward*(.18f*Mathf.Clamp01(pushTime/ReleaseTime));
             if (pushTime >= ReleaseTime)
@@ -119,7 +119,7 @@ namespace MissionMoon
                 Physics.SyncTransforms();
                 filterBody.isKinematic = false;
                 filterBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-                filterBody.linearVelocity = outward*1.45f + Vector3.up*.36f;
+                filterBody.linearVelocity = outward*2.4f + Vector3.up*.36f;
                 filterBody.angularVelocity = Vector3.Cross(Vector3.up,outward)*1.8f;
             }
             return true;
@@ -150,6 +150,9 @@ namespace MissionMoon
             if (installZone) installZone.SetActive(false);
         }
 
+        public bool CanInstallAt(Vector3 reach, bool insideCabin) =>
+            Carrying && !Installed && insideCabin && Vector3.Distance(reach, socket.position) <= interactionRange;
+
         public string UpdateInteraction(Vector3 reach, bool insideCabin, bool interact)
         {
             if (Installed) return "";
@@ -160,7 +163,7 @@ namespace MissionMoon
             }
             if (Carrying)
             {
-                if (!insideCabin || Vector3.Distance(reach,socket.position)>interactionRange) return "";
+                if (!CanInstallAt(reach, insideCabin)) return "";
                 if (!interact) return "    E — УСТАНОВИТЬ ФИЛЬТР";
                 Carrying = false;
                 Installed = true;

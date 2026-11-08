@@ -31,6 +31,8 @@ namespace MissionMoon
 
         public void Begin(CharacterController controller)
         {
+            if (sitting) StandFromRover();
+            animator.enabled = true;
             animator.transform.localScale = Vector3.one * (controller.height / 1.95f);
             animator.transform.localPosition = Vector3.up * (controller.center.y - controller.height * .5f);
             animator.gameObject.SetActive(true);

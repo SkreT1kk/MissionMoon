@@ -11,24 +11,30 @@ namespace MissionMoon
         public TextMeshPro powerDisplay, oxygenDisplay, engineDisplay;
         public Renderer powerLamp;
         public bool Carrying { get; private set; }
-        public bool Powered { get; private set; }
+        public bool PanelInstalled { get; private set; }
+        public bool Powered => PanelInstalled && solarDevice && solarDevice.Generation > .01f;
+        PowerDevice solarDevice;
         public bool PilotSeated { get; private set; }
         public bool EngineChecked { get; private set; }
         float yaw, pitch, messageUntil;
         string message;
+        Vector3 panelStart;
         MoonCrashDirector director;
         MaterialPropertyBlock lightState;
 
         void Awake()
         {
             director = GetComponent<MoonCrashDirector>();
+            panelStart = installedPanel.transform.position;
+            solarDevice = installedPanel.GetComponent<PowerDevice>();
             lightState = new MaterialPropertyBlock();
         }
 
         public void ResetMission()
         {
             if (PilotSeated) LeavePilot();
-            Carrying = Powered = EngineChecked = false;
+            Carrying = PanelInstalled = EngineChecked = false;
+            installedPanel.transform.position = panelStart;
             loosePanel.SetActive(true);
             installedPanel.SetActive(false);
             panelGhost.SetActive(false);
@@ -36,10 +42,16 @@ namespace MissionMoon
             messageUntil = 0;
         }
 
-        public Transform NavigationTarget => Powered ? null : Carrying ? panelSocket : loosePanel.transform;
-        public string Goal => !Powered ? (Carrying ? "Установи панель у капсулы и подключи кабель" : "Забери солнечную панель в дальнем кратере") :
+        public Transform NavigationTarget => PanelInstalled ? null : Carrying ? panelSocket : loosePanel.transform;
+        public string Goal => PanelInstalled && !Powered ?
+            (LunarDayNight.Instance && LunarDayNight.Instance.SunVisibility < .01f ? "Затмение · солнечная выработка остановлена" : "Панель в тени · перенеси её на свет") : !Powered ? (Carrying ? "Установи панель на свободную площадку" : "Забери солнечную панель в дальнем кратере") :
             EngineChecked ? "Осмотри повреждённый двигатель снаружи" : "Сядь в кресло пилота и проверь запуск";
-        public bool NearPilot(Vector3 position) => Vector3.Distance(position,pilotSeat.position) < 2.1f;
+        public bool NearPilot(Vector3 position)
+        {
+            var offset = position - pilotSeat.position;
+            return Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude < .8f * .8f &&
+                Mathf.Abs(offset.y) < 1.8f;
+        }
 
         public void EnterPilot()
         {
@@ -85,31 +97,62 @@ namespace MissionMoon
                     pitch = Mathf.Clamp(pitch-delta.y*.095f,-55,55);
                 }
                 if (interact) AttemptStart();
-                return Time.time < messageUntil ? message : "E — ПРОВЕРИТЬ ЗАПУСК    G — ВСТАТЬ";
+                return Time.time < messageUntil ? message : "E — ВСТАТЬ";
             }
-            if (Carrying && Vector3.Distance(reach,panelSocket.position)<2.5f)
+            if (Carrying)
             {
+                var economy = GetComponent<LunarEconomy>();
+                PlacedSupply support = null;
+                if (economy && economy.TryAim(4, out var hit))
+                    support = hit.collider.GetComponentInParent<PlacedSupply>();
+                if (!support || support.kind != SupplyItemId.Platform)
+                    return "";
                 if (interact)
                 {
+                    var renderers = installedPanel.GetComponentsInChildren<Renderer>(true);
+                    var bounds = new Bounds(installedPanel.transform.position, Vector3.zero);
+                    bool first = true;
+                    foreach (var renderer in renderers)
+                    {
+                        if (renderer.GetComponentInParent<PowerPort>()) continue;
+                        if (first) { bounds = renderer.bounds; first = false; }
+                        else bounds.Encapsulate(renderer.bounds);
+                    }
+                    installedPanel.transform.position += support.Surface -
+                        new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) + Vector3.up * .025f;
                     Carrying = false;
-                    Powered = true;
+                    PanelInstalled = true;
                     installedPanel.SetActive(true);
                     panelGhost.SetActive(false);
                     cable.SetActive(true);
                 }
-                return Powered ? "ПИТАНИЕ ПОДКЛЮЧЕНО" : "E — УСТАНОВИТЬ ПАНЕЛЬ И ПОДКЛЮЧИТЬ КАБЕЛЬ";
+                return PanelInstalled ? "ПАНЕЛЬ УСТАНОВЛЕНА" : "E — УСТАНОВИТЬ НА ПЛОЩАДКУ";
             }
-            if (!Powered && !Carrying && Vector3.Distance(reach,loosePanel.transform.position)<2.6f)
+            if (PanelInstalled && Vector3.Distance(reach, installedPanel.transform.position) < 3f)
+            {
+                float output = solarDevice ? solarDevice.Generation : 0;
+                if (interact)
+                {
+                    installedPanel.SetActive(false);
+                    cable.SetActive(false);
+                    PanelInstalled = false;
+                    Carrying = true;
+                    panelGhost.SetActive(false);
+                }
+                return "E — ПЕРЕНЕСТИ ПАНЕЛЬ · ВЫРАБОТКА " + output.ToString("0.0");
+            }
+            if (!PanelInstalled && !Carrying && Vector3.Distance(reach,loosePanel.transform.position)<2.6f)
             {
                 if (interact)
                 {
                     Carrying = true;
                     loosePanel.SetActive(false);
-                    panelGhost.SetActive(true);
+                    panelGhost.SetActive(false);
                 }
                 return Carrying ? "ПАНЕЛЬ В ИНВЕНТАРЕ · ВЕРНИСЬ К КАПСУЛЕ" : "E — ЗАБРАТЬ СОЛНЕЧНУЮ ПАНЕЛЬ";
             }
-            return insideCabin && NearPilot(reach) ? "G — СЕСТЬ В КРЕСЛО ПИЛОТА" : "";
+            if (director.airFilterMission && director.airFilterMission.CanInstallAt(reach, insideCabin)) return "";
+            return insideCabin && NearPilot(reach) ? "E — СЕСТЬ В КРЕСЛО ПИЛОТА" : "";
         }
 
         public void AttemptStart()
@@ -136,7 +179,7 @@ namespace MissionMoon
         void Update()
         {
             if (!director) return;
-            powerDisplay.text = Powered ? "POWER / ONLINE\nSOLAR ARRAY CONNECTED" : "POWER / OFFLINE\nCONNECT SOLAR ARRAY";
+            powerDisplay.text = Powered ? "POWER / ONLINE\nSOLAR " + solarDevice.Generation.ToString("0.0") : PanelInstalled ? "POWER / OFFLINE\nSOLAR: SHADOW / ECLIPSE" : "POWER / OFFLINE\nCONNECT SOLAR ARRAY";
             oxygenDisplay.text = director.airFilterMission.Installed ? "O2 / FILTER ONLINE" : "O2 / FILTER MISSING";
             engineDisplay.text = EngineChecked ? "ENGINE / SERVICE REQUIRED" : Powered ? "ENGINE / READY TO TEST" : "ENGINE / NO POWER";
             powerDisplay.color = Powered ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
