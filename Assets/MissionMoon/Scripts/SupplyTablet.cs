@@ -15,7 +15,7 @@ namespace MissionMoon
         const float ScreenHeight = 586f;
         const float ContentScale = .92f;
         const float CardWidth = 940f;
-        const float CardHeight = 44f;
+        const float MaxCardHeight = 52f;
         const float HoverScale = 1.016f;
 
         static readonly Color ScreenColor = new Color32(13, 30, 35, 255);
@@ -28,17 +28,17 @@ namespace MissionMoon
         LunarEconomy economy;
         SupplyCatalog Catalog => economy.Catalog;
         Image[] rows, highlights, orderButtons;
-        TextMeshProUGUI walletLabel;
         Camera playerCamera, deviceCamera;
         Transform pivot;
         UniversalAdditionalCameraData cameraData;
         TMP_FontAsset font;
         Material displayFont;
         Texture2D casingWear, displayGrain;
-        TextMeshProUGUI orderStatus;
+        TextMeshProUGUI walletLabel, orderStatus;
         float progress;
         int selection, layer, layerMask;
-        int hoveredCard = -1;
+        int hoveredCard = -1, hoveredOrder = -1, pressedOrder = -1, clickedOrder = -1;
+        float orderFeedbackUntil;
         bool cameraPreviouslySawLayer;
 
         public bool IsOpen { get; private set; }
@@ -162,43 +162,93 @@ namespace MissionMoon
                         Select(selection - 1);
                     if (keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame)
                         Select(selection + 1);
-                    if (keys.enterKey.wasPressedThisFrame) economy.TryOrder(selection);
-                    ReadPointer(Mouse.current);
-
+                    ReadPointer(Mouse.current, keys.enterKey.wasPressedThisFrame);
                 }
             }
             return wasOpen || IsOpen;
         }
 
-        void ReadPointer(Mouse mouse)
+        void ReadPointer(Mouse mouse, bool confirmSelection)
         {
             hoveredCard = -1;
-            if (mouse == null || !deviceCamera.enabled) return;
-            Vector2 pointer = mouse.position.ReadValue();
-            for (int i = 0; i < rows.Length; i++)
+            hoveredOrder = -1;
+            if (!Application.isFocused || !deviceCamera.enabled)
             {
-                if (!RectTransformUtility.RectangleContainsScreenPoint(rows[i].rectTransform, pointer, deviceCamera))
-                    continue;
+                pressedOrder = -1;
+                return;
+            }
 
-                hoveredCard = i;
+            if (mouse != null)
+            {
+                Vector2 pointer = mouse.position.ReadValue();
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    if (!RectTransformUtility.RectangleContainsScreenPoint(rows[i].rectTransform, pointer, deviceCamera))
+                        continue;
+
+                    hoveredCard = i;
+                    if (RectTransformUtility.RectangleContainsScreenPoint(orderButtons[i].rectTransform, pointer, deviceCamera))
+                        hoveredOrder = i;
+                    break;
+                }
+
                 if (mouse.leftButton.wasPressedThisFrame)
                 {
-                    Select(i);
-                    if (RectTransformUtility.RectangleContainsScreenPoint(orderButtons[i].rectTransform, pointer, deviceCamera))
-                        economy.TryOrder(selection);
+                    pressedOrder = hoveredOrder;
+                    if (hoveredCard >= 0) Select(hoveredCard);
                 }
-                break;
+            }
+
+            if (confirmSelection)
+            {
+                pressedOrder = -1;
+                SubmitOrder(selection);
+            }
+            else if (mouse != null && mouse.leftButton.wasReleasedThisFrame)
+            {
+                int order = pressedOrder;
+                pressedOrder = -1;
+                if (order >= 0 && order == hoveredOrder)
+                {
+                    Select(order);
+                    SubmitOrder(order);
+                }
+            }
+            else if (mouse == null || !mouse.leftButton.isPressed)
+            {
+                pressedOrder = -1;
             }
         }
 
-        void UpdateCardHover()
+        void SubmitOrder(int index)
         {
+            clickedOrder = index;
+            orderFeedbackUntil = Time.unscaledTime + .16f;
+            economy.TryOrder(index);
+        }
+
+        void UpdateShop()
+        {
+            walletLabel.text = $"РУДА  {economy.RawIron}   |   СЛИТКИ  {economy.Ingots}";
+            string status = economy.Status;
+            if (IsOpen && hoveredOrder >= 0 && string.IsNullOrEmpty(status))
+                economy.CanOrder(hoveredOrder, out status);
+            orderStatus.text = status;
             for (int i = 0; i < rows.Length; i++)
             {
                 bool hovered = IsOpen && i == hoveredCard;
                 Color baseColor = i == selection ? FocusColor : PanelColor;
                 rows[i].color = hovered ? Color.Lerp(baseColor, Muted, .16f) : baseColor;
-                orderButtons[i].color = hovered ? Color.Lerp(Accent, Pale, .18f) : Accent;
+                bool allowed = economy.CanOrder(i, out _);
+                bool buttonHovered = IsOpen && i == hoveredOrder;
+                bool buttonPressed = IsOpen && ((buttonHovered && i == pressedOrder) ||
+                    (i == clickedOrder && Time.unscaledTime < orderFeedbackUntil));
+                Color buttonColor = allowed ? Accent : Color.Lerp(Accent, PanelColor, .18f);
+                if (buttonPressed)
+                    buttonColor = Color.Lerp(buttonColor, ScreenColor, .23f);
+                else if (buttonHovered)
+                    buttonColor = Color.Lerp(buttonColor, Pale, .45f);
+                orderButtons[i].color = buttonColor;
 
                 var card = rows[i].rectTransform;
                 float scale = Mathf.MoveTowards(card.localScale.x, hovered ? HoverScale : 1f,
@@ -211,7 +261,7 @@ namespace MissionMoon
         {
             if (!IsOpen) return;
             IsOpen = false;
-            hoveredCard = -1;
+            hoveredCard = hoveredOrder = pressedOrder = clickedOrder = -1;
             Cursor.lockState = Application.isFocused ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !Application.isFocused;
         }
@@ -226,12 +276,7 @@ namespace MissionMoon
         void LateUpdate()
         {
             if (!deviceCamera) return;
-            if (IsOpen || progress > 0f)
-            {
-                UpdateCardHover();
-                walletLabel.text = $"РУДА {economy.RawIron}   |   СЛИТКИ {economy.Ingots}";
-                orderStatus.text = economy.Status;
-            }
+            if (IsOpen || progress > 0f) UpdateShop();
             progress = Mathf.MoveTowards(progress, IsOpen ? 1 : 0,
                 Time.unscaledDeltaTime / (IsOpen ? .26f : .19f));
             if (progress <= 0)
@@ -365,44 +410,49 @@ namespace MissionMoon
             var content = Place(contentObject, rect, ScreenWidth * inset, ScreenHeight * inset,
                 ScreenWidth, ScreenHeight);
             content.localScale = new Vector3(ContentScale, ContentScale, 1f);
-            Panel(content, "Header line", 34, 117, 932, 2, FocusColor);
+            Panel(content, "Header line", 34, 111, 932, 2, FocusColor);
             Panel(content, "Signal lamp", 36, 31, 11, 11, Accent);
             Label(content, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
-            Label(content, "Title", "Магазин", 34, 54, 620, 58, 46, Pale);
-            walletLabel = Label(content, "Currency", "", 590, 57, 376, 45, 20, Muted, TextAlignmentOptions.Right);
-            Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 118, 550, 19, 17, Muted);
+            Label(content, "Title", "Магазин", 34, 51, 620, 58, 46, Pale);
+            walletLabel = Label(content, "Currency", "", 590, 54, 375, 52, 20, Pale, TextAlignmentOptions.Right);
+            Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 114, 550, 19, 17, Muted);
 
+            float cardHeight = Mathf.Min(MaxCardHeight, 384f / Catalog.products.Length - 4f);
             for (int i = 0; i < Catalog.products.Length; i++)
             {
                 var product = Catalog.products[i];
-                float y = 137 + (CardHeight + 4f) * i;
-                rows[i] = Panel(content, product.title, 30, y, CardWidth, CardHeight, PanelColor);
+                string iconName = ProductIcon(product.id);
+                float y = 143 + (cardHeight + 4f) * i;
+                rows[i] = Panel(content, product.title, 30, y, CardWidth, cardHeight, PanelColor);
                 var card = rows[i].rectTransform;
                 card.pivot = new Vector2(.5f, .5f);
-                card.anchoredPosition += new Vector2(CardWidth * .5f, -CardHeight * .5f);
+                card.anchoredPosition += new Vector2(CardWidth * .5f, -cardHeight * .5f);
 
-                highlights[i] = Panel(card, "Selection bar", 0, 0, 4, CardHeight, Accent);
-                Panel(card, "Icon background", 12, 3, 63, 38, ScreenColor);
+                highlights[i] = Panel(card, "Selection bar", 0, 0, 4, cardHeight, Accent);
+                Panel(card, "Icon background", 12, 3, 63, cardHeight - 6, ScreenColor);
                 var iconObject = new GameObject("Product icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                Place(iconObject, card, 19, 1, 41, 42);
+                Place(iconObject, card, (87f - cardHeight) * .5f, 1, cardHeight - 2, cardHeight - 2);
                 var icon = iconObject.GetComponent<UnityEngine.UI.Image>();
-                icon.sprite = Resources.Load<Sprite>($"SupplyTablet/Icons/{IconName(product.id)}");
+                icon.sprite = iconName == null ? null : Resources.Load<Sprite>($"SupplyTablet/Icons/{iconName}");
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
                 icon.enabled = icon.sprite != null;
+                if (!icon.sprite)
+                    Label(card, "Product mark", product.mark, 12, 3, 63, cardHeight - 6, 20, Accent, TextAlignmentOptions.Center);
 
-                Label(card, "Product name", product.title, 88, 0, 500, CardHeight, 27, Pale);
-                Label(card, "Price", Price(product), 603, 0, 160, CardHeight, 23, Accent, TextAlignmentOptions.Right);
-                orderButtons[i] = Panel(card, "Order", 782, 4, 146, 36, Accent);
-                Label(card, "Order label", "Заказать", 782, 4, 146, 36, 24, ScreenColor, TextAlignmentOptions.Center);
+                Label(card, "Product name", product.title, 88, 0, 488, cardHeight, 27, Pale);
+                Label(card, "Price", Price(product), 590, 0, 160, cardHeight, 23, Accent, TextAlignmentOptions.Right);
+                orderButtons[i] = Panel(card, "Order", 782, 4, 146, cardHeight - 8, Accent);
+                Label(card, "Order label", "Заказать", 782, 4, 146, cardHeight - 8, 24, ScreenColor, TextAlignmentOptions.Center);
             }
 
-            Panel(content, "Footer line", 34, 533, 932, 2, FocusColor);
-            Label(content, "Browse", "МЫШЬ / A / D   ВЫБОР", 34, 539, 340, 34, 20, Pale);
-            orderStatus = Label(content, "Order status", "", 374, 539, 350, 34, 19, Accent, TextAlignmentOptions.Center);
-            Label(content, "Close", "TAB   УБРАТЬ", 724, 539, 242, 34, 22, Pale, TextAlignmentOptions.Right);
+            Panel(content, "Footer line", 34, 538, 932, 2, FocusColor);
+            Label(content, "Browse", "МЫШЬ / A / D   ВЫБОР", 34, 543, 340, 34, 20, Pale);
+            orderStatus = Label(content, "Order status", "", 374, 543, 350, 34, 19, Accent, TextAlignmentOptions.Center);
+            Label(content, "Close", "TAB   УБРАТЬ", 724, 543, 242, 34, 22, Pale, TextAlignmentOptions.Right);
             AddDisplayGrain(rect);
             Select(0);
+            UpdateShop();
         }
 
         void Select(int index)
@@ -413,13 +463,9 @@ namespace MissionMoon
                 rows[i].color = i == selection ? FocusColor : PanelColor;
                 highlights[i].enabled = i == selection;
             }
-            orderStatus.text = "";
         }
 
-        static string Price(SupplyCatalog.Product product) =>
-            $"{product.price} {(product.payment == IronMaterial.Ore ? "руды" : "слитков")}";
-
-        static string IconName(SupplyItemId id) => id switch
+        static string ProductIcon(SupplyItemId id) => id switch
         {
             SupplyItemId.Furnace => "01-Furnace",
             SupplyItemId.MethaneTank => "02-CH4",
@@ -428,8 +474,11 @@ namespace MissionMoon
             SupplyItemId.Battery => "05-Battery",
             SupplyItemId.Platform => "06-Platform",
             SupplyItemId.ChargingStation => "07-Charging-Station",
-            _ => ""
+            _ => null
         };
+
+        static string Price(SupplyCatalog.Product product) =>
+            $"{(product.payment == IronMaterial.Ore ? "РУДА" : "СЛИТКИ")} · {product.price}";
 
         static RectTransform Place(GameObject item, Transform parent, float x, float y, float width, float height)
         {

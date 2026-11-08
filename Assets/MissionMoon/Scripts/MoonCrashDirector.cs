@@ -229,7 +229,7 @@ namespace MissionMoon
             else if (t < 12.5f)
             { cameraPosition = Vector3.Lerp(new Vector3(16, 4.8f, 2), new Vector3(12, 4.3f, -11), Mathf.SmoothStep(0,1,Mathf.InverseLerp(8.2f,12.5f,t))); target = ship.position + Vector3.up*2.4f; view.fieldOfView = 49; }
             else
-            { cameraPosition = cockpit.position; target = cockpitLook.position; view.fieldOfView = 68; shake = t<15 ? 0 : .008f; }
+            { cameraPosition = cockpit.position; target = cockpitLook.position; view.fieldOfView = 68; }
             float sinceImpact = t - 10f;
             float impactShake = sinceImpact >= 0 && sinceImpact < 1.7f
                 ? Mathf.Exp(-sinceImpact * 3.3f) : 0f;
@@ -239,10 +239,12 @@ namespace MissionMoon
                 cameraPosition = target + Quaternion.Euler(introPitch, introYaw, 0) * (cameraPosition - target);
                 cameraPosition.y = Mathf.Max(.65f, cameraPosition.y);
             }
-            view.transform.position = cameraPosition + new Vector3(Mathf.Sin(t*49), Mathf.Sin(t*37), 0)*shake;
+            view.transform.position = cameraPosition;
+            if (exterior)
+                view.transform.position += new Vector3(Mathf.Sin(t*49), Mathf.Sin(t*37), 0)*shake;
             view.transform.rotation = Quaternion.LookRotation(target - view.transform.position, exterior ? Vector3.up : ship.up);
             if (!exterior) view.transform.rotation *= Quaternion.Euler(introPitch, introYaw, 0);
-            if (impactShake > 0)
+            if (exterior && impactShake > 0)
             {
                 var kick = new Vector3(Mathf.Sin(sinceImpact * 43f + .6f) * .47f,
                     Mathf.Cos(sinceImpact * 53f) * .54f, Mathf.Sin(sinceImpact * 36f) * .29f);

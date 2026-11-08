@@ -57,8 +57,9 @@ namespace MissionMoon
         {
             if (PilotSeated) return;
             PilotSeated = true;
-            yaw = 0;
-            pitch = 14;
+            Vector3 direction = pilotSeat.InverseTransformDirection(powerDisplay.transform.parent.position - PilotEyePosition);
+            yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg * .7f;
+            pitch = Mathf.Atan2(-direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
             var rig = director.player.GetComponent<FirstPersonPlayer>();
             rig.GetComponent<AstronautPlayerVisual>().SitInRover(pilotSeat);
             director.player.enabled = false;
@@ -77,12 +78,14 @@ namespace MissionMoon
             director.view.transform.localPosition = Vector3.zero;
         }
 
+        Vector3 PilotEyePosition => pilotSeat.position + pilotSeat.up * .78f + pilotSeat.forward * .12f;
+
         public void ViewPilot(Camera camera)
         {
             var visual = director.player.GetComponent<AstronautPlayerVisual>();
             visual.AlignRoverSeat(pilotSeat);
             visual.body.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            camera.transform.SetPositionAndRotation(pilotSeat.position + pilotSeat.up*.78f + pilotSeat.forward*.12f,
+            camera.transform.SetPositionAndRotation(PilotEyePosition,
                 pilotSeat.rotation * Quaternion.Euler(pitch,yaw,0));
         }
 
@@ -179,9 +182,9 @@ namespace MissionMoon
         void Update()
         {
             if (!director) return;
-            powerDisplay.text = Powered ? "POWER / ONLINE\nSOLAR " + solarDevice.Generation.ToString("0.0") : PanelInstalled ? "POWER / OFFLINE\nSOLAR: SHADOW / ECLIPSE" : "POWER / OFFLINE\nCONNECT SOLAR ARRAY";
-            oxygenDisplay.text = director.airFilterMission.Installed ? "O2 / FILTER ONLINE" : "O2 / FILTER MISSING";
-            engineDisplay.text = EngineChecked ? "ENGINE / SERVICE REQUIRED" : Powered ? "ENGINE / READY TO TEST" : "ENGINE / NO POWER";
+            powerDisplay.text = Powered ? "СЕТЬ ВКЛ. · " + solarDevice.Generation.ToString("0.0") : PanelInstalled ? "НЕТ ГЕНЕРАЦИИ" : "НЕТ СЕТИ";
+            oxygenDisplay.text = director.airFilterMission.Installed ? "ФИЛЬТР В НОРМЕ" : "НЕТ ФИЛЬТРА";
+            engineDisplay.text = EngineChecked ? "НУЖЕН РЕМОНТ" : Powered ? "К ПРОВЕРКЕ" : "ОЖИДАНИЕ";
             powerDisplay.color = Powered ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
             oxygenDisplay.color = director.airFilterMission.Installed ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
             powerLamp.GetPropertyBlock(lightState);
