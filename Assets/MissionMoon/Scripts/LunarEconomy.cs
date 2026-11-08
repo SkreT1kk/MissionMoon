@@ -286,6 +286,7 @@ namespace MissionMoon
                 }
             }
             else return false;
+            director.player.GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
             inventory.RefreshHeldVisual();
             return true;
         }

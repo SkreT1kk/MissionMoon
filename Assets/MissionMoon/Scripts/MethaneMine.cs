@@ -93,6 +93,7 @@ namespace MissionMoon
             }
             if (keys != null && keys.uKey.isPressed)
             {
+                director.player.GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
                 var oldModel = item.model;
                 item.SetCharge(item.charge + Time.deltaTime / Mathf.Max(.1f, fillSeconds));
                 if (oldModel != item.model) inventory.RefreshHeldVisual();

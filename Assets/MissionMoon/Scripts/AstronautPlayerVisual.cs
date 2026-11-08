@@ -23,6 +23,7 @@ namespace MissionMoon
         static readonly int MoveX = Animator.StringToHash("MoveX");
         static readonly int MoveY = Animator.StringToHash("MoveY");
         bool thirdPerson, sitting;
+        int forcedFirstPersonFrame = -1;
         Transform seatHips;
         readonly System.Collections.Generic.Dictionary<Transform,Quaternion> standingPose = new();
         public bool IsFirstPerson => !thirdPerson;
@@ -33,8 +34,8 @@ namespace MissionMoon
             animator.transform.localScale = Vector3.one * (controller.height / 1.95f);
             animator.transform.localPosition = Vector3.up * (controller.center.y - controller.height * .5f);
             animator.gameObject.SetActive(true);
-            thirdPerson = true;
-            body.shadowCastingMode = ShadowCastingMode.On;
+            thirdPerson = false;
+            body.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             landingRemaining = 0;
             state = null;
             cameraStep = cameraWalkBlend = cameraKick = 0;
@@ -105,6 +106,13 @@ namespace MissionMoon
             if (view.transform.parent == eye) view.transform.localPosition = Vector3.zero;
         }
 
+        public void ForceFirstPerson()
+        {
+            thirdPerson=false;forcedFirstPersonFrame=Time.frameCount;
+            if(!sitting&&body)body.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+            if(!sitting&&view&&view.transform.parent==eye)view.transform.localPosition=cameraMotion;
+        }
+
         public void Animate(float jumpFlightTime, bool wasGrounded, bool grounded, Vector2 movement, float deltaTime, bool thrusting)
         {
             if (!animator.gameObject.activeSelf) return;
@@ -163,7 +171,7 @@ namespace MissionMoon
         void LateUpdate()
         {
             if (sitting || !animator.gameObject.activeSelf || view.transform.parent != eye) return;
-            if (Application.isFocused && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
+            if (Time.frameCount != forcedFirstPersonFrame && Application.isFocused && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
                 thirdPerson = !thirdPerson;
             body.shadowCastingMode = thirdPerson ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
             if (!thirdPerson) { view.transform.localPosition = cameraMotion; return; }

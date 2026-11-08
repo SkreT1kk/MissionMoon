@@ -20,8 +20,8 @@ MonoBehaviour:
     price: 3
     payment: 1
     itemPrefab: {fileID: 3899982979395899649, guid: 122cdf2650a856746b854cdf065385b5, type: 3}
-    placedModel: {fileID: 0}
-    footprint: {x: 0.8, y: 0.9, z: 0.8}
+    placedModel: {fileID: 6040420447985789231, guid: a1e6ed9965a6a9a4ca7a5e4bfe7b13dd, type: 3}
+    footprint: {x: 1.35, y: 1.48, z: 1.15}
   - id: 2
     title: "\u041F\u0443\u0441\u0442\u043E\u0439 \u0431\u0430\u043B\u043B\u043E\u043D CH4"
     mark: CH4
@@ -65,8 +65,8 @@ MonoBehaviour:
     price: 2
     payment: 1
     itemPrefab: {fileID: 5500534355234423024, guid: c0e4605d348896f45ac500c2f616ab99, type: 3}
-    placedModel: {fileID: 0}
-    footprint: {x: 1.8, y: 0.18, z: 1.8}
+    placedModel: {fileID: 3027258989829332813, guid: d24111e2106667640b110af641053968, type: 3}
+    footprint: {x: 1.76, y: 0.47, z: 1.54}
   - id: 7
     title: "\u0417\u0430\u0440\u044F\u0434\u043D\u0430\u044F \u0441\u0442\u0430\u043D\u0446\u0438\u044F"
     mark: PWR

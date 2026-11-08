@@ -35,6 +35,7 @@ namespace MissionMoon
         AstronautPlayerVisual riderVisual;
         public bool Riding { get; private set; }
         public Transform SolarPanel => solarPanel;
+        public Vector3 CrashVelocity => forward * velocity + Vector3.up * verticalSpeed;
 
         void Start()
         {
@@ -178,6 +179,8 @@ namespace MissionMoon
 
         public void ResetDrive()
         {
+            var breakup=GetComponent<RoverBreakup>();
+            if(breakup)breakup.ResetExplosion();
             if (wheelMounts == null) return;
             Crashed = false;
             center = start;

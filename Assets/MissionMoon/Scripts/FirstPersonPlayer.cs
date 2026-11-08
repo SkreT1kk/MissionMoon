@@ -18,7 +18,13 @@ namespace MissionMoon
         float yaw, pitch, fallSpeed;
         float airbornePeak = float.NegativeInfinity;
         public bool LegsInjured { get; private set; }
-        public void ResetLegInjury() => LegsInjured = false;
+        public bool BodyInjured { get; private set; }
+        public void ResetLegInjury() { LegsInjured = false; BodyInjured = false; }
+        public void ApplyCrashInjury()
+        {
+            BodyInjured=true;
+            GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
+        }
         Vector3 groundVelocity;
         Vector3 airVelocity;
         OxygenReserve oxygen;
@@ -204,7 +210,11 @@ namespace MissionMoon
                 if (!wasGrounded)
                 {
                     groundVelocity = Vector3.zero;
-                    if (airbornePeak - transform.position.y >= LegInjuryDrop) LegsInjured = true;
+                    if (airbornePeak - transform.position.y >= LegInjuryDrop)
+                    {
+                        LegsInjured = true;
+                        if(astronaut)astronaut.ForceFirstPerson();
+                    }
                 }
                 airbornePeak = float.NegativeInfinity;
             }

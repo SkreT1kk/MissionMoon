@@ -37,6 +37,7 @@ namespace MissionMoon
         bool suitOxygenDepleted;
         float hypoxia;
         Light suitAlarmLight;
+        GameObject roverBurst;
         const float RescueSeconds = 10f;
         public float Elapsed { get; private set; }
         public bool InControl { get; private set; }
@@ -82,6 +83,7 @@ namespace MissionMoon
         }
         public void RestartIntro()
         {
+            if(roverBurst){roverBurst.SetActive(false);Destroy(roverBurst);roverBurst=null;}
             suitOxygenDepleted = false;
             hypoxia = 0;
             if (suitAlarmLight) suitAlarmLight.enabled = false;
@@ -290,6 +292,7 @@ namespace MissionMoon
             bool seated = (rover && rover.Riding) || (shipPower && shipPower.PilotSeated);
             bool tabletWasOpen = tablet && tablet.IsOpen;
             TabletInUse = tablet && tablet.ReadInput(keys, keys != null && !seated);
+            if(TabletInUse)rig.GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
             if (tabletWasOpen && !tablet.IsOpen && keys != null && !seated) rig.Capture(true);
             bool powerControls = powerNetwork && powerNetwork.HandleInput(keys, Mouse.current,
                 keys != null && !seated && !TabletInUse && !(placement && placement.Active));
@@ -316,9 +319,11 @@ namespace MissionMoon
                 rover.Drive(throttle,steering,Time.deltaTime,player.transform);
                 if (rover.Crashed)
                 {
-                    PlayRoverExplosion();
+                    var crashVelocity=rover.CrashVelocity;
                     rover.Exit(player, rig, view);
+                    rig.ApplyCrashInjury();
                     oxygen.StartSuitLeak();
+                    PlayRoverExplosion(crashVelocity);
                     riding = false;
                 }
             }
@@ -399,6 +404,7 @@ namespace MissionMoon
                 float legDamage = rig.LegsInjured ? Mathf.PingPong(Time.time * 3f, 1f) : 0f;
                 hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.LeftLeg, legDamage);
                 hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.RightLeg, legDamage);
+                hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.Torso, rig.BodyInjured ? .55f + Mathf.PingPong(Time.time * 2f, .45f) : 0);
             }
             hud.Refresh(oxygen,airFilterMission,riding ? view.transform : rig.eye,keys,
                 nearDoor && !TabletInUse,HatchOpen,refillEnabled,TabletInUse ? "" : filterHint,exitPoint,shipPower && airFilterMission.Installed ? shipPower.NavigationTarget : riding ? rover.SolarPanel : null,shipPower,equipment);
@@ -437,9 +443,12 @@ namespace MissionMoon
             suitAlarmLight.intensity = Mathf.Lerp(.35f, 2f, Mathf.PingPong(Time.time * 3f, 1f));
         }
 
-        void PlayRoverExplosion()
+        void PlayRoverExplosion(Vector3 inheritedVelocity)
         {
+            var breakup=rover.GetComponent<RoverBreakup>();
+            if(breakup)breakup.Explode(player,inheritedVelocity);
             var effect = new GameObject("Rover explosion");
+            roverBurst=effect;
             effect.transform.position = rover.transform.position;
             var burst = effect.AddComponent<ParticleSystem>();
             burst.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

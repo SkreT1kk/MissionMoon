@@ -56,6 +56,7 @@ namespace MissionMoon
 
         void Begin(CarryableItem item, SupplyCatalog.Product entry)
         {
+            GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
             package = item;
             product = entry;
             inventory.CancelThrowCharge();
@@ -162,11 +163,29 @@ namespace MissionMoon
                     var scale = new Vector3(size.x / Mathf.Max(.01f, bounds.size.x),
                         size.y / Mathf.Max(.01f, bounds.size.y), size.z / Mathf.Max(.01f, bounds.size.z));
                     visual.transform.localScale = scale;
-                    visual.transform.localPosition = -Vector3.Scale(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z), scale);
+                    Vector3 pivot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                    foreach(var marker in visual.GetComponentsInChildren<Transform>(true))
+                        if(marker.name=="FURNACE_ROOT"||marker.name=="DOCK_ROOT")
+                        {
+                            var origin=root.transform.InverseTransformPoint(marker.position);
+                            // Coordinates were measured before applying the wrapper scale.
+                            pivot.x=origin.x/Mathf.Max(.001f,scale.x);pivot.z=origin.z/Mathf.Max(.001f,scale.z);
+                            break;
+                        }
+                    visual.transform.localPosition = -Vector3.Scale(pivot, scale);
                 }
                 var box = root.AddComponent<BoxCollider>();
                 box.size = product.footprint;
                 box.center = Vector3.up * product.footprint.y * .5f;
+                if(product.id==SupplyItemId.Platform)
+                    foreach(var marker in visual.GetComponentsInChildren<Transform>(true))
+                        if(marker.name=="FURNACE_DOCK_ORIGIN")
+                        {
+                            float deck=root.transform.InverseTransformPoint(marker.position).y;
+                            if(deck>.05f&&deck<product.footprint.y)
+                            {box.size=new Vector3(product.footprint.x,deck,product.footprint.z);box.center=Vector3.up*deck*.5f;}
+                            break;
+                        }
                 var station = root.AddComponent<PlacedSupply>();
                 station.Initialize(product, economy);
                 if (!inventory.ConsumeSelected(package)) { Destroy(root); return false; }
