@@ -13,7 +13,8 @@ namespace MissionMoon
         bool boosted;
         PowerDevice power;
         public bool Processing => remaining > 0;
-        public Vector3 Surface => transform.position + transform.up * footprint.y;
+        public Vector3 Surface => transform.position + transform.up *
+            (kind == SupplyItemId.Platform && GetComponent<BoxCollider>() ? GetComponent<BoxCollider>().size.y : footprint.y);
 
         internal void Initialize(SupplyCatalog.Product product, LunarEconomy owner)
         {

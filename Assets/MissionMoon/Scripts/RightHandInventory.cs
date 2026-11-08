@@ -119,6 +119,7 @@ namespace MissionMoon
             {
                 if (Selected!=index) CancelThrowCharge();
                 Selected=index;
+                if(slots[index]&&visual)visual.ForceFirstPerson();
             }
         }
 
@@ -126,6 +127,7 @@ namespace MissionMoon
         {
             CancelThrowCharge();
             if (!Available || !VisibleItem) return false;
+            visual.ForceFirstPerson();
             chargingItem=VisibleItem;
             throwSeconds=0;
             return true;
@@ -204,6 +206,7 @@ namespace MissionMoon
             {
                 var drill = VisibleItem;
                 if (!drill || drill.supplyItem != SupplyItemId.Drill) return "КАМЕННЫЙ ЗАВАЛ · НУЖНА ДРЕЛЬ";
+                if(pressed)visual.ForceFirstPerson();
                 if (pressed && Time.time >= miningSwingUntil)
                 {
                     if (!economy.ConsumeDrillCharge(.015f)) return "ДРЕЛЬ РАЗРЯЖЕНА · U — ЗАРЯДИТЬ АККУМУЛЯТОРОМ";
@@ -219,6 +222,7 @@ namespace MissionMoon
             if (!rock || !rock.CanMineIron) return "";
             var tool = VisibleItem;
             if (!tool || !tool.canMineIron) return "ЖЕЛЕЗНАЯ РУДА · НУЖНА КИРКА";
+            if(pressed)visual.ForceFirstPerson();
             if (pressed && Time.time >= miningSwingUntil)
             {
                 bool drill = tool.supplyItem == SupplyItemId.Drill;
@@ -259,6 +263,7 @@ namespace MissionMoon
             if (free<0) return false;
             slots[free]=item;
             Selected=free;
+            if(visual)visual.ForceFirstPerson();
             item.Store(transform);
             return true;
         }
