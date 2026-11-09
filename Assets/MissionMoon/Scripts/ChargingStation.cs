@@ -20,6 +20,8 @@ namespace MissionMoon
         LunarPowerNetwork network;
         TMP_FontAsset font;
         public CarryableItem BatteryAt(int index) => batteries[index];
+        internal void RestoreBattery(int index, CarryableItem battery)
+        { batteries[index] = battery; battery.Store(transform); UpdateVisual(index); }
 
         internal void Initialize(PowerDevice device, LunarPowerNetwork owner, TMP_FontAsset typeface)
         {
@@ -146,7 +148,8 @@ namespace MissionMoon
             }
         }
 
-        void OnDisable() => ReleaseAll();
+        // Keep docked items parented during scene unload. ResetState releases them
+        // explicitly before disabling the station; reparenting in OnDisable is unsafe.
 
         void BuildScreen(Transform[] transforms)
         {

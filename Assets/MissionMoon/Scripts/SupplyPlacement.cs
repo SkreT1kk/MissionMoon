@@ -16,7 +16,17 @@ namespace MissionMoon
         Quaternion rotation;
         float yaw;
         bool valid;
-        public bool Active => package != null;
+        PlacedSupply moving, moveCandidate;
+        float pickupHold;
+        Vector3 moveOrigin;
+        Quaternion moveRotation;
+        readonly System.Collections.Generic.List<Transform> cargo = new();
+        readonly System.Collections.Generic.List<Vector3> cargoPositions = new();
+        readonly System.Collections.Generic.List<Quaternion> cargoRotations = new();
+        readonly System.Collections.Generic.List<(PowerPort output, PowerPort input)> oldWires = new();
+        public bool Active => package != null || moving != null;
+        internal PlacedSupply MovingStructure => moving;
+        internal bool IncludesMoving(Transform target) => cargo.Contains(target);
         public string Hint { get; private set; } = "";
 
         void Awake()
@@ -28,9 +38,10 @@ namespace MissionMoon
         internal bool ReadInput(Keyboard keys, Mouse mouse, bool allowed)
         {
             bool wasActive = Active;
-            if (!allowed || (Active && inventory.VisibleItem != package))
+            if (!allowed || (package && inventory.VisibleItem != package))
             {
                 Cancel();
+                pickupHold = 0; moveCandidate = null;
                 return wasActive;
             }
             if (keys == null) return Active;
@@ -47,6 +58,29 @@ namespace MissionMoon
                 var entry = held ? economy.Catalog.Find(held.supplyItem) : null;
                 if (entry != null && entry.Placeable) { Begin(held, entry); began = true; }
             }
+            if (!Active)
+            {
+                var power = economy.GetComponent<ShipPowerMission>();
+                PlacedSupply aimed = null;
+                if ((!power || !power.Carrying) && economy.TryAim(3, out var bodyHit) &&
+                    !bodyHit.collider.GetComponentInParent<PowerPort>() && !bodyHit.collider.GetComponentInParent<BatteryDock>())
+                    aimed = bodyHit.collider.GetComponentInParent<PlacedSupply>();
+                if (aimed != moveCandidate) { moveCandidate = aimed; pickupHold = 0; }
+                if (aimed && keys.eKey.isPressed)
+                {
+                    pickupHold += Time.deltaTime;
+                    Hint = "УДЕРЖИВАЙ E — ПЕРЕНЕСТИ · " + Mathf.Clamp01(pickupHold).ToString("P0");
+                    if (pickupHold >= 1f) { BeginRelocation(aimed); began = true; }
+                    if (!Active) return true;
+                }
+                else if (aimed && pickupHold > 0 && keys.eKey.wasReleasedThisFrame)
+                {
+                    pickupHold = 0;
+                    if (!economy.UsePortable(inventory.VisibleItem)) economy.Interact(true);
+                    return true;
+                }
+                else pickupHold = 0;
+            }
             if (!Active) return wasActive;
             if (keys.tKey.wasPressedThisFrame) yaw += 45;
             UpdatePreview();
@@ -62,6 +96,11 @@ namespace MissionMoon
             product = entry;
             inventory.CancelThrowCharge();
             yaw = transform.eulerAngles.y;
+            CreatePreview();
+        }
+
+        void CreatePreview()
+        {
             ghost = new GameObject("Placement preview");
             outline = ghost.AddComponent<LineRenderer>();
             ghostMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
@@ -81,6 +120,43 @@ namespace MissionMoon
             outline.SetPositions(path);
         }
 
+        internal void BeginRelocation(PlacedSupply target)
+        {
+            Cancel();
+            if (!target) return;
+            product = economy.Catalog.Find(target.kind);
+            if (product == null) return;
+            moving = target; pickupHold = 0; moveCandidate = null;
+            moveOrigin = target.transform.position; moveRotation = target.transform.rotation;
+            yaw = target.transform.eulerAngles.y;
+            cargo.Add(target.transform);
+            if (target.kind == SupplyItemId.Platform)
+            {
+                var bounds = target.GetComponent<Collider>().bounds;
+                bool OnDeck(Vector3 p) => p.x >= bounds.min.x - .05f && p.x <= bounds.max.x + .05f &&
+                    p.z >= bounds.min.z - .05f && p.z <= bounds.max.z + .05f && Mathf.Abs(p.y - target.Surface.y) < .4f;
+                foreach (var structure in FindObjectsByType<PlacedSupply>(FindObjectsSortMode.None))
+                    if (structure != target && OnDeck(structure.transform.position)) cargo.Add(structure.transform);
+                var solar = economy.GetComponent<ShipPowerMission>();
+                if (solar && solar.PanelInstalled)
+                {
+                    var port = solar.installedPanel.GetComponentInChildren<PowerPort>();
+                    if (port && OnDeck(port.Position)) cargo.Add(solar.installedPanel.transform);
+                }
+            }
+            var network = economy.GetComponent<LunarPowerNetwork>();
+            foreach (var wire in network.Cables)
+                if (wire && (cargo.Contains(wire.Output.device.transform) || cargo.Contains(wire.Input.device.transform)))
+                    oldWires.Add((wire.Output, wire.Input));
+            foreach (var item in cargo)
+            {
+                cargoPositions.Add(item.position); cargoRotations.Add(item.rotation);
+                item.gameObject.SetActive(false);
+            }
+            inventory.CancelThrowCharge();
+            CreatePreview();
+        }
+
         void UpdatePreview()
         {
             var camera = economy.View.transform;
@@ -97,14 +173,6 @@ namespace MissionMoon
                 if (valid)
                 {
                     Vector3 size = product.footprint;
-                    Vector3 center = point + rotation * (Vector3.up * (size.y * .5f + .025f));
-                    foreach (var collider in Physics.OverlapBox(center, size * .5f - Vector3.one * .01f,
-                        rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                    {
-                        if (collider == hit.collider) continue;
-                        valid = false;
-                        break;
-                    }
                     foreach (var offset in new[] { new Vector3(-.48f, 0, -.48f), new Vector3(.48f, 0, -.48f),
                         new Vector3(-.48f, 0, .48f), new Vector3(.48f, 0, .48f) })
                     {
@@ -130,16 +198,40 @@ namespace MissionMoon
 
         internal bool TryPlace()
         {
-            if (!Active || inventory.VisibleItem != package) return false;
+            if (!Active || package && inventory.VisibleItem != package) return false;
             UpdatePreview();
             if (!valid) return false;
+            if (moving)
+            {
+                Quaternion turn = rotation * Quaternion.Inverse(moveRotation);
+                for (int i = 0; i < cargo.Count; i++)
+                    if (cargo[i])
+                    {
+                        cargo[i].SetPositionAndRotation(point + Vector3.up * .02f + turn * (cargoPositions[i] - moveOrigin),
+                            turn * cargoRotations[i]);
+                        cargo[i].gameObject.SetActive(true);
+                    }
+                moving = null; cargo.Clear(); cargoPositions.Clear(); cargoRotations.Clear(); oldWires.Clear();
+                economy.Notify("ОБОРУДОВАНИЕ ПЕРЕНЕСЕНО");
+                Cancel();
+                return true;
+            }
+            var station = RestoreStructure(product, point + Vector3.up * .02f, rotation);
+            if (!inventory.ConsumeSelected(package)) { Destroy(station.gameObject); return false; }
+            economy.Notify(product.title + " · УСТАНОВЛЕНО");
+            Cancel();
+            return true;
+        }
+
+        internal PlacedSupply RestoreStructure(SupplyCatalog.Product product, Vector3 position, Quaternion rotation)
+        {
             var root = new GameObject(product.title);
             try
             {
-                root.transform.SetPositionAndRotation(point + Vector3.up * .02f, rotation);
+                root.transform.SetPositionAndRotation(position, rotation);
                 var visual = new GameObject("Placed model");
                 visual.transform.SetParent(root.transform, false);
-                var content = Instantiate(product.placedModel ? product.placedModel : package.model, visual.transform);
+                var content = Instantiate(product.placedModel ? product.placedModel : product.itemPrefab.model, visual.transform);
                 content.SetActive(true);
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
@@ -189,11 +281,8 @@ namespace MissionMoon
                         }
                 var station = root.AddComponent<PlacedSupply>();
                 station.Initialize(product, economy);
-                if (!inventory.ConsumeSelected(package)) { Destroy(root); return false; }
                 economy.RegisterStructure(station);
-                economy.Notify(product.title + " · УСТАНОВЛЕНО");
-                Cancel();
-                return true;
+                return station;
             }
             catch
             {
@@ -202,8 +291,18 @@ namespace MissionMoon
             }
         }
 
-        internal void Cancel()
+        internal void Cancel() => Cancel(true);
+
+        void Cancel(bool restore)
         {
+            if (moving && restore)
+            {
+                foreach (var item in cargo) if (item) item.gameObject.SetActive(true);
+                var network = economy.GetComponent<LunarPowerNetwork>();
+                foreach (var wire in oldWires)
+                    if (wire.output && wire.input) network.RestoreConnection(wire.output, wire.input);
+            }
+            moving = null; cargo.Clear(); cargoPositions.Clear(); cargoRotations.Clear(); oldWires.Clear();
             package = null;
             product = null;
             Hint = "";
@@ -212,6 +311,6 @@ namespace MissionMoon
             ghost = null;
         }
 
-        void OnDisable() => Cancel();
+        void OnDisable() => Cancel(false);
     }
 }

@@ -31,6 +31,25 @@ namespace MissionMoon
         SupplyPlacement placement;
         LunarPowerNetwork powerNetwork;
         MethaneMine mine;
+        MissionCheckpoint checkpoint;
+        internal bool PlayerFailed => suitOxygenDepleted;
+        internal bool FirstPersonView => rover && rover.Riding ? rover.IsFirstPersonView :
+            shipPower && shipPower.PilotSeated || player.GetComponent<AstronautPlayerVisual>().IsFirstPerson;
+        internal bool[] CaptureMissionFlags() => new[] { airRestored, roverAtBase, panelRecovered, panelInstalledOnce,
+            batteryCharged, drillPrepared, expeditionReady, reachedLake, methaneDelivered };
+        internal void ResumeCheckpoint(bool[] flags)
+        {
+            Seek(18);
+            BeginControl();
+            if (flags != null && flags.Length == 9)
+            {
+                airRestored = flags[0]; roverAtBase = flags[1]; panelRecovered = flags[2]; panelInstalledOnce = flags[3];
+                batteryCharged = flags[4]; drillPrepared = flags[5]; expeditionReady = flags[6]; reachedLake = flags[7]; methaneDelivered = flags[8];
+            }
+            HatchOpen = false; hatch = 0;
+            player.GetComponent<FirstPersonPlayer>().ResetLegInjury();
+        }
+        public int CurrentMissionNumber { get; private set; } = 1;
         bool airRestored, roverAtBase, panelRecovered, panelInstalledOnce;
         bool batteryCharged, drillPrepared, expeditionReady, reachedLake, methaneDelivered;
         float nextPlatformCheck;
@@ -76,6 +95,9 @@ namespace MissionMoon
             landing = ship.position;
             landedRotation = ship.rotation;
             RestartIntro();
+            checkpoint = GetComponent<MissionCheckpoint>();
+            if (!checkpoint) checkpoint = gameObject.AddComponent<MissionCheckpoint>();
+            checkpoint.Initialize(this);
         }
         public void FitLandingToGround()
         {
@@ -153,7 +175,8 @@ namespace MissionMoon
         public void SetHatch(bool open) { HatchOpen = open; }
         void Update()
         {
-            if (Application.isFocused && Keys != null && Keys.rKey.wasPressedThisFrame) { RestartIntro(); return; }
+            if (Application.isFocused && Keys != null && Keys.rKey.wasPressedThisFrame)
+            { if (checkpoint) checkpoint.Recover(); else RestartIntro(); return; }
             if (suitOxygenDepleted) return;
             if (!InControl)
             {
@@ -318,7 +341,7 @@ namespace MissionMoon
             bool powerControls = powerNetwork && powerNetwork.HandleInput(keys, Mouse.current,
                 keys != null && !seated && !TabletInUse && !(placement && placement.Active));
             WiringInUse = powerNetwork && powerNetwork.Active;
-            PlacementInUse = placement && placement.ReadInput(keys, Mouse.current, keys != null && !seated && !TabletInUse && !WiringInUse);
+            PlacementInUse = placement && placement.ReadInput(keys, Mouse.current, keys != null && !seated && !TabletInUse && !WiringInUse && !powerControls);
             bool mineControls = mine && mine.ProcessInput(keys, keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !seated);
             bool canFuelShip = shipPower && !shipPower.MethaneFueled && !seated && oxygen.InsideCabin &&
                 shipPower.NearPilot(player.transform.position) && equipment && equipment.VisibleItem &&
@@ -445,6 +468,8 @@ namespace MissionMoon
                 var heldSupply = equipment.VisibleItem;
                 if (heldSupply.supplyItem == SupplyItemId.Furnace || heldSupply.supplyItem == SupplyItemId.Platform || heldSupply.supplyItem == SupplyItemId.ChargingStation)
                     filterHint = "E — УСТАНОВИТЬ";
+                else if (heldSupply.supplyItem == SupplyItemId.Medkit)
+                    filterHint = rig.LegsInjured ? "E — ВЫЛЕЧИТЬ НОГИ" : "АПТЕЧКА · НОГИ ЗДОРОВЫ";
                 else if (heldSupply.supplyItem == SupplyItemId.OxygenTank || heldSupply.supplyItem == SupplyItemId.MethaneTank || heldSupply.supplyItem == SupplyItemId.Battery)
                     filterHint = $"E — ИСПОЛЬЗОВАТЬ / ЗАПРАВИТЬ · {heldSupply.charge * 100:0}%";
             }
@@ -472,7 +497,7 @@ namespace MissionMoon
             float fog = Mathf.Min(.88f, haze + clouding + blackout + pulse * (1f - hypoxia));
             fade.color = Color.Lerp(new Color(.68f, .74f, .77f, fog),
                 new Color(.21f, .25f, .29f, fog), blackout / .37f);
-            subtitle.text = suitOxygenDepleted ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    R — НАЧАТЬ ЗАНОВО" :
+            subtitle.text = suitOxygenDepleted ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КОРАБЛЬ" :
                 oxygen.SuitLeak && !oxygen.Pressurized ? "РАЗГЕРМЕТИЗАЦИЯ СКАФАНДРА    •    ВЕРНИСЬ В КАБИНУ" :
                 Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
             if (player.transform.position.y < -20 && (!mine || !mine.ContainsSafeDepth(player.transform.position))) rig.Teleport(spawn.position+Vector3.up*.1f);
@@ -480,8 +505,7 @@ namespace MissionMoon
 
         void UpdateMissionProgress()
         {
-            if (airFilterMission && airFilterMission.Installed && oxygen.Pressurized &&
-                oxygen.Amount >= oxygen.capacity * .99f) airRestored = true;
+            if (airFilterMission && airFilterMission.Installed) airRestored = true;
             if (rover && rover.Riding && !rover.Crashed && ship &&
                 Vector3.Distance(rover.transform.position, ship.position) <= 25f) roverAtBase = true;
             if (shipPower && (shipPower.Carrying || shipPower.PanelInstalled)) panelRecovered = true;
@@ -528,6 +552,7 @@ namespace MissionMoon
             targetName = "";
             if (!airRestored)
             {
+                CurrentMissionNumber = 1;
                 title = "ВОССТАНОВИТЬ ВОЗДУХ";
                 step = airFilterMission && airFilterMission.Installed
                     ? (HatchOpen ? "Закрой люк и пополни кислород" : "Пополняй кислород в кабине")
@@ -538,6 +563,7 @@ namespace MissionMoon
             }
             else if (!roverAtBase && rover)
             {
+                CurrentMissionNumber = 2;
                 title = "ВЕРНУТЬ ЛУНОХОД";
                 step = rover.Riding ? "Привези луноход к кораблю" : "Найди луноход и сядь за руль";
                 target = rover.Riding ? exitPoint : rover.transform;
@@ -545,6 +571,7 @@ namespace MissionMoon
             }
             else if (!panelRecovered && shipPower)
             {
+                CurrentMissionNumber = 3;
                 title = "НАЙТИ СОЛНЕЧНУЮ ПАНЕЛЬ";
                 step = "Доберись до панели и забери её";
                 target = shipPower.NavigationTarget;
@@ -552,6 +579,7 @@ namespace MissionMoon
             }
             else if (shipPower && !panelInstalledOnce)
             {
+                CurrentMissionNumber = 4;
                 title = "УСТАНОВИТЬ СОЛНЕЧНУЮ ПАНЕЛЬ";
                 step = !shipPower.Carrying ? "Подними солнечную панель" : hasPlatform
                     ? "Установи панель на свободную площадку"
@@ -560,18 +588,21 @@ namespace MissionMoon
             }
             else if (economy && economy.TotalIngotsCollected == 0)
             {
+                CurrentMissionNumber = 5;
                 title = "ПЕРЕПЛАВИТЬ РУДУ";
                 step = !hasFurnace ? "Закажи печь и установи её на площадку" :
                     "Подключи печь к панели и переплавь руду";
             }
             else if (!batteryCharged)
             {
+                CurrentMissionNumber = 6;
                 title = "ЗАРЯДИТЬ АККУМУЛЯТОР";
                 step = !hasChargingStation ? "Закажи и установи зарядную станцию на площадку" :
                     "Подключи станцию к панели и заряди аккумулятор";
             }
             else if (!expeditionReady)
             {
+                CurrentMissionNumber = 7;
                 title = "ПОДГОТОВИТЬСЯ К ПЕЩЕРЕ";
                 step = !hasDrill ? "Закажи дрель" : !drillPrepared ? "Вставь заряженный аккумулятор в дрель" :
                     !hasOxygenTank ? "Закажи кислородный баллон" : !oxygenTankFull ?
@@ -579,12 +610,14 @@ namespace MissionMoon
             }
             else if (!reachedLake && mine)
             {
+                CurrentMissionNumber = 8;
                 title = "ДОБРАТЬСЯ ДО ОЗЕРА";
                 step = "Расчисти завал дрелью и перелети через пропасть";
                 target = mine.transform; targetName = "ПЕЩЕРА";
             }
             else if (!methaneDelivered && mine)
             {
+                CurrentMissionNumber = 9;
                 title = "ДОБЫТЬ МЕТАН";
                 bool holdingFull = false;
                 for (int i = 0; i < 3 && equipment; i++)
@@ -598,6 +631,7 @@ namespace MissionMoon
             }
             else if (crashStates && !crashStates.AllRepaired)
             {
+                CurrentMissionNumber = 10;
                 title = "ПОЧИНИТЬ КОРАБЛЬ";
                 step = !hasHammer ? "Закажи молоток за слиток" :
                     "Почини повреждения молотком · " + crashStates.RepairCount + "/5";
@@ -605,6 +639,7 @@ namespace MissionMoon
             }
             else if (shipPower && !shipPower.MethaneFueled)
             {
+                CurrentMissionNumber = 11;
                 title = "ЗАПРАВИТЬ КОРАБЛЬ";
                 bool holdingFull = false;
                 for (int i = 0; i < 3 && equipment; i++)
@@ -619,12 +654,14 @@ namespace MissionMoon
             }
             else if (shipPower && !shipPower.FinalSystemsChecked)
             {
+                CurrentMissionNumber = 12;
                 title = "ПРОВЕРИТЬ КОРАБЛЬ";
                 step = HatchOpen ? "Закрой люк и проверь двигатель" : "Сядь в кресло пилота и проверь двигатель";
                 target = exitPoint; targetName = "КОРАБЛЬ";
             }
             else
             {
+                CurrentMissionNumber = 12;
                 title = "КОРАБЛЬ ВОССТАНОВЛЕН";
                 step = "Все системы готовы";
             }
@@ -636,7 +673,7 @@ namespace MissionMoon
             player.GetComponent<FirstPersonPlayer>().CancelJumpCharge();
             oxygen.StopThrust();
             fade.color = new Color(.12f, .14f, .17f, .88f);
-            subtitle.text = "ПАДЕНИЕ В ПРОПАСТЬ    •    R — НАЧАТЬ ЗАНОВО";
+            subtitle.text = "ПАДЕНИЕ В ПРОПАСТЬ    •    ВОЗВРАТ В КОРАБЛЬ";
         }
 
         void UpdateSuitAlarm(Transform eye)

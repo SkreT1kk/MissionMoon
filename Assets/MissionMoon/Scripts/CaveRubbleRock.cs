@@ -9,6 +9,7 @@ namespace MissionMoon
         [Min(1)] public int cutsRequired = 4;
         public int Cuts { get; private set; }
         public bool Broken => Cuts >= cutsRequired;
+        internal void RestoreCuts(int cuts) { Cuts = Mathf.Clamp(cuts, 0, cutsRequired); gameObject.SetActive(!Broken); }
         public float Progress => Mathf.Clamp01(Cuts / (float)cutsRequired);
         MaterialPropertyBlock damage;
 

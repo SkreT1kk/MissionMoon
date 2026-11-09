@@ -13,6 +13,11 @@ namespace MissionMoon
         public GameObject ironDropModel;
         public bool ContainsIron => resource == Resource.IronOre && ironYield > 0;
         public int MiningHits { get; private set; }
+        internal void RestoreMining(int hits)
+        {
+            MiningHits = Mathf.Clamp(hits, 0, HitsToMine);
+            if (MiningHits == HitsToMine) ApplyDepletion();
+        }
         public bool CanMineIron => ContainsIron && MiningHits < HitsToMine &&
             ironDropModel && ironDropModel.TryGetComponent<CarryableItem>(out _);
 
@@ -42,6 +47,11 @@ namespace MissionMoon
                 inventory.RegisterSpawnedItem(drop);
             }
 
+            ApplyDepletion();
+        }
+
+        void ApplyDepletion()
+        {
             minedRenderers = GetComponentsInChildren<MeshRenderer>(true);
             intactMaterials = new Material[minedRenderers.Length][];
             for (int i = 0; i < minedRenderers.Length; i++)

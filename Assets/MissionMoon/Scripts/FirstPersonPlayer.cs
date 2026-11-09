@@ -19,6 +19,7 @@ namespace MissionMoon
         float airbornePeak = float.NegativeInfinity;
         public bool LegsInjured { get; private set; }
         public bool BodyInjured { get; private set; }
+        public void HealLegs() => LegsInjured = false;
         public void ResetLegInjury() { LegsInjured = false; BodyInjured = false; }
         public void ApplyCrashInjury()
         {

@@ -18,8 +18,18 @@ namespace MissionMoon
         public bool EngineChecked { get; private set; }
         public bool MethaneFueled { get; private set; }
         public bool FinalSystemsChecked { get; private set; }
+        internal void RestoreCheckpoint(bool carrying, bool installed, bool fueled, bool checkedSystems, Vector3 position, Quaternion rotation,
+            Vector3 loosePosition, Quaternion looseRotation)
+        {
+            Carrying = carrying; PanelInstalled = installed; MethaneFueled = fueled; FinalSystemsChecked = checkedSystems;
+            installedPanel.transform.SetPositionAndRotation(position, rotation);
+            loosePanel.transform.SetPositionAndRotation(loosePosition, looseRotation);
+            loosePanel.SetActive(!carrying && !installed); installedPanel.SetActive(installed);
+            panelGhost.SetActive(false); cable.SetActive(false);
+        }
         float yaw, pitch, messageUntil;
         string message;
+        float panelPickupHold;
         Vector3 panelStart;
         MoonCrashDirector director;
         MaterialPropertyBlock lightState;
@@ -29,6 +39,8 @@ namespace MissionMoon
             director = GetComponent<MoonCrashDirector>();
             panelStart = installedPanel.transform.position;
             solarDevice = installedPanel.GetComponent<PowerDevice>();
+            if (!installedPanel.GetComponent<SolarPanelTracker>()) installedPanel.AddComponent<SolarPanelTracker>();
+            if (cable) cable.SetActive(false);
             lightState = new MaterialPropertyBlock();
         }
 
@@ -110,8 +122,15 @@ namespace MissionMoon
             {
                 var economy = GetComponent<LunarEconomy>();
                 PlacedSupply support = null;
-                if (economy && economy.TryAim(4, out var hit))
-                    support = hit.collider.GetComponentInParent<PlacedSupply>();
+                if (economy)
+                    foreach (var hit in Physics.RaycastAll(economy.View.transform.position, economy.View.transform.forward, 4,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        var candidate = hit.collider.GetComponentInParent<PlacedSupply>();
+                        if (candidate && candidate.kind == SupplyItemId.Platform &&
+                            (!support || Vector3.Distance(reach, candidate.transform.position) < Vector3.Distance(reach, support.transform.position)))
+                            support = candidate;
+                    }
                 if (!support || support.kind != SupplyItemId.Platform)
                     return "";
                 if (interact)
@@ -131,23 +150,29 @@ namespace MissionMoon
                     PanelInstalled = true;
                     installedPanel.SetActive(true);
                     panelGhost.SetActive(false);
-                    cable.SetActive(true);
+                    cable.SetActive(false);
                 }
                 return PanelInstalled ? "ПАНЕЛЬ УСТАНОВЛЕНА" : "E — УСТАНОВИТЬ НА ПЛОЩАДКУ";
             }
             if (PanelInstalled && Vector3.Distance(reach, installedPanel.transform.position) < 3f)
             {
-                float output = solarDevice ? solarDevice.Generation : 0;
-                if (interact)
+                var economy = GetComponent<LunarEconomy>();
+                bool aimed = economy && economy.TryAim(4, out var panelHit) &&
+                    panelHit.transform.IsChildOf(installedPanel.transform) && !panelHit.collider.GetComponentInParent<PowerPort>();
+                if (!aimed) { panelPickupHold = 0; return ""; }
+                panelPickupHold = keys != null && keys.eKey.isPressed ? panelPickupHold + Time.deltaTime : 0;
+                if (panelPickupHold >= 1f)
                 {
+                    panelPickupHold = 0;
                     installedPanel.SetActive(false);
                     cable.SetActive(false);
                     PanelInstalled = false;
                     Carrying = true;
                     panelGhost.SetActive(false);
                 }
-                return "E — ПЕРЕНЕСТИ ПАНЕЛЬ · ВЫРАБОТКА " + output.ToString("0.0");
+                return "E — УДЕРЖИВАТЬ ДЛЯ ПЕРЕНОСА · " + (panelPickupHold * 100).ToString("0") + "%";
             }
+            panelPickupHold = 0;
             if (!PanelInstalled && !Carrying && Vector3.Distance(reach,loosePanel.transform.position)<2.6f)
             {
                 if (interact)
@@ -156,7 +181,7 @@ namespace MissionMoon
                     loosePanel.SetActive(false);
                     panelGhost.SetActive(false);
                 }
-                return Carrying ? "ПАНЕЛЬ В ИНВЕНТАРЕ · ВЕРНИСЬ К КАПСУЛЕ" : "E — ЗАБРАТЬ СОЛНЕЧНУЮ ПАНЕЛЬ";
+                return Carrying ? "" : "E — ЗАБРАТЬ СОЛНЕЧНУЮ ПАНЕЛЬ";
             }
             if (director.airFilterMission && director.airFilterMission.CanInstallAt(reach, insideCabin)) return "";
             return insideCabin && NearPilot(reach) ? "E — СЕСТЬ В КРЕСЛО ПИЛОТА" : "";
@@ -197,6 +222,26 @@ namespace MissionMoon
             Carrying = false;
             loosePanel.SetActive(true);
             panelGhost.SetActive(false);
+        }
+
+        public bool DropPanel(Transform eye)
+        {
+            if (!Carrying || !eye) return false;
+            Vector3 forward = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f) forward = director.player.transform.forward;
+            Vector3 point = director.player.transform.position + forward * 2.2f;
+            if (Physics.Raycast(eye.position, forward, out var wall, 2.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                point = wall.point - forward * .8f;
+            if (!Physics.Raycast(point + Vector3.up * 2, Vector3.down, out var ground, 12,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+            loosePanel.SetActive(true);
+            loosePanel.transform.position = ground.point + Vector3.up * .05f;
+            var bounds = new Bounds(); bool first = true;
+            foreach (var renderer in loosePanel.GetComponentsInChildren<Renderer>())
+            { if (first) { bounds = renderer.bounds; first = false; } else bounds.Encapsulate(renderer.bounds); }
+            if (!first) loosePanel.transform.position += Vector3.up * (ground.point.y + .05f - bounds.min.y);
+            Carrying = false;
+            return true;
         }
 
         void Update()

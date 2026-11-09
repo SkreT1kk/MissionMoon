@@ -13,6 +13,9 @@ namespace MissionMoon
         bool boosted;
         PowerDevice power;
         public bool Processing => remaining > 0;
+        internal float Remaining => remaining;
+        internal bool Boosted => boosted;
+        internal void RestoreProcessing(float seconds, bool methane) { remaining = Mathf.Max(0, seconds); boosted = methane; }
         public Vector3 Surface => transform.position + transform.up *
             (kind == SupplyItemId.Platform && GetComponent<BoxCollider>() ? GetComponent<BoxCollider>().size.y : footprint.y);
 

@@ -13,6 +13,14 @@ namespace MissionMoon
         [Min(30)] public float cycleSeconds = 720;
         [Range(0, 1)] public float phase = .15f;
         public float SunVisibility { get; private set; } = 1;
+        [Header("Surface lighting")]
+        public bool useArtDirectedAmbient;
+        public Color daySky = new Color(.25f, .30f, .39f);
+        public Color dayEquator = new Color(.13f, .17f, .24f);
+        public Color dayGround = new Color(.055f, .065f, .085f);
+        public Color eclipseSky = new Color(.14f, .17f, .23f);
+        public Color eclipseEquator = new Color(.08f, .095f, .13f);
+        public Color eclipseGround = new Color(.04f, .047f, .06f);
         public Vector3 SunDirection => sun ? -sun.transform.forward : Vector3.up;
         MoonCrashDirector director;
         Mesh diskMesh;
@@ -60,7 +68,14 @@ namespace MissionMoon
             SunVisibility = Mathf.SmoothStep(0, 1,
                 Mathf.InverseLerp(Mathf.Max(0, earthAngle - sunAngle), earthAngle + sunAngle, separation));
             sun.intensity = daylightIntensity * SunVisibility;
-            RenderSettings.ambientLight = Color.Lerp(new Color(.025f,.035f,.065f), ambientDay, SunVisibility);
+            if (useArtDirectedAmbient)
+            {
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = Color.Lerp(eclipseSky, daySky, SunVisibility);
+                RenderSettings.ambientEquatorColor = Color.Lerp(eclipseEquator, dayEquator, SunVisibility);
+                RenderSettings.ambientGroundColor = Color.Lerp(eclipseGround, dayGround, SunVisibility);
+            }
+            else RenderSettings.ambientLight = Color.Lerp(new Color(.025f,.035f,.065f), ambientDay, SunVisibility);
             if (disk)
             {
                 float distance = earthDistance + radius + 100;

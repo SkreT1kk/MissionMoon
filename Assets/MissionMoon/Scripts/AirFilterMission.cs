@@ -14,6 +14,16 @@ namespace MissionMoon
 
         public bool Carrying { get; private set; }
         public bool Installed { get; private set; }
+        internal void RestoreCheckpoint(bool carrying, bool installed, Vector3 position, Quaternion rotation)
+        {
+            Carrying = carrying; Installed = installed; trap = TrapState.Free;
+            recoveryFilter.transform.SetPositionAndRotation(position, rotation);
+            recoveryFilter.SetActive(!carrying && !installed);
+            installedFilter.SetActive(installed);
+            if (jetTarget) jetTarget.enabled = false;
+            if (filterSolid) filterSolid.enabled = !carrying && !installed;
+            if (installZone) installZone.SetActive(false);
+        }
         Light installLight;
         Renderer[] installGhost;
         MaterialPropertyBlock installGlow;

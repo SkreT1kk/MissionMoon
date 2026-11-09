@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MissionMoon
 {
     public enum IronMaterial { None, Ore, Ingot }
-    public enum SupplyItemId { None, Furnace, MethaneTank, OxygenTank, Drill, Battery, Platform, ChargingStation, Hammer }
+    public enum SupplyItemId { None, Furnace, MethaneTank, OxygenTank, Drill, Battery, Platform, ChargingStation, Hammer, Medkit }
 
     [CreateAssetMenu(menuName = "Mission Moon/Supply catalog")]
     public sealed class SupplyCatalog : ScriptableObject

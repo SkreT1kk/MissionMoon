@@ -36,6 +36,7 @@ namespace MissionMoon
         public bool Crashed { get; private set; }
         public bool Grounded { get; private set; }
         public bool Riding { get; private set; }
+        internal bool IsFirstPersonView => firstPerson;
         public Transform SolarPanel => solarPanel;
         public Vector3 CrashVelocity => Crashed ? impactVelocity : body ? body.linearVelocity : Vector3.zero;
 

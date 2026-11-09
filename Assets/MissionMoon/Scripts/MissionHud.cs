@@ -33,10 +33,33 @@ namespace MissionMoon
         LunarEconomy economy;
         TextMeshProUGUI supplyBalance, ingotBalance, supplyNotice;
         RectTransform missionRegion, compassRegion, inventoryRegion, controlsRegion, deliveryRegion, interactionRegion;
+        TextMeshProUGUI missionNumber;
+        TextMeshProUGUI saveLabel;
+        UnityEngine.UI.Image saveSpinner;
+        float saveNoticeUntil;
+        bool saveError;
+
+        internal void ShowSaving()
+        {
+            saveError = false;
+            saveNoticeUntil = Time.unscaledTime + 2f;
+            if (saveLabel) return;
+            saveLabel = Label("Autosave status", "", Vector2.one, -132, -152, 180, 28, 14, White, TextAlignmentOptions.Right);
+            saveSpinner = Image("Autosave spinner", Vector2.one, -242, -152, 22, 22, Amber, rings[0].sprite);
+            saveSpinner.type = UnityEngine.UI.Image.Type.Filled;
+            saveSpinner.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+            saveSpinner.fillAmount = .75f;
+            saveSpinner.raycastTarget = false;
+            saveLabel.raycastTarget = false;
+        }
+
+        internal void ShowSaveError() { ShowSaving(); saveError = true; saveNoticeUntil = Time.unscaledTime + 5f; }
         RectTransform suitRegion, compactSuitRegion;
         TextMeshProUGUI compactOxygen;
         MoonCrashDirector director;
         SupplyTablet tablet;
+        MissionRadio missionRadio;
+        HudCompass navigation;
         UnityEngine.UI.Image deliveryProgress;
         readonly TextMeshProUGUI[] slotKeys = new TextMeshProUGUI[3];
         [SerializeField] TextMeshProUGUI[] itemNames = new TextMeshProUGUI[3];
@@ -105,6 +128,7 @@ namespace MissionMoon
             ingotBalance = Text("Metal balance");
             supplyNotice = Text("Supply notice");
             missionTitle = Text("Mission title");
+            missionNumber = Text("Mission number");
             objective = Text("Current step");
             oxygenValue = Text("Oxygen value");
             oxygenState = Text("Suit status");
@@ -159,7 +183,7 @@ namespace MissionMoon
             ownsRing = Application.isPlaying;
 
             Image("Mission ring", Vector2.one, -423, -70, 60, 60, Amber, ringSprite);
-            Label("Mission number", "01", Vector2.one, -423, -70, 60, 40, 24, White, TextAlignmentOptions.Center);
+            missionNumber = Label("Mission number", "01", Vector2.one, -423, -70, 60, 40, 24, White, TextAlignmentOptions.Center);
             missionTitle = Label("Mission title", "ВОССТАНОВИТЬ ВОЗДУХ", Vector2.one, -225, -54, 320, 30, 20, White, TextAlignmentOptions.Left);
             objective = Label("Current step", "", Vector2.one, -225, -88, 320, 44, 18, Muted, TextAlignmentOptions.Left);
 
@@ -233,12 +257,18 @@ namespace MissionMoon
                 text.overflowMode = TextOverflowModes.Ellipsis;
             }
 
-            missionRegion = Region("Mission region", TopLeft, 40, -40, 380, 142);
+            missionRegion = Region("Mission region", TopLeft, 40, -40, 420, 164);
             Move("Mission ring", missionRegion, 34, -39, 48, 48, true);
             Style("Mission number", missionRegion, 10, -22, 48, 32, 18, White, TextAlignmentOptions.Center);
             Caption(missionRegion, "Mission caption", "ЗАДАНИЕ", 76, -15, 260);
-            Style("Mission title", missionRegion, 76, -36, 280, 44, 20, White);
-            Style("Current step", missionRegion, 20, -88, 340, 44, 16, Muted);
+            Style("Mission title", missionRegion, 76, -36, 324, 58, 20, White);
+            missionTitle.enableAutoSizing = true;
+            missionTitle.fontSizeMin = 15; missionTitle.fontSizeMax = 20;
+            missionTitle.overflowMode = TextOverflowModes.Overflow;
+            Style("Current step", missionRegion, 20, -100, 380, 54, 16, Muted);
+            objective.enableAutoSizing = true;
+            objective.fontSizeMin = 13; objective.fontSizeMax = 16;
+            objective.overflowMode = TextOverflowModes.Overflow;
 
             var resources = Region("Resources region", Vector2.one, -40, -40, 316, 78);
             Caption(resources, "Resources caption", "РЕСУРСЫ", 20, -13, 276);
@@ -315,22 +345,15 @@ namespace MissionMoon
             controls.lineSpacing = 5;
             Style("Hatch control", controlsRegion, 20, -143, 252, 23, 14, Amber);
 
-            compassRegion = Region("Navigation region", TopCenter, 0, -30, 380, 72, false);
-            Move("Compass baseline", compassRegion, 190, -24, 336, 1, true);
-            int tick = 0;
+            compassRegion = Region("Navigation region", TopCenter, 0, -24, 560, 118);
             foreach (var image in GetComponentsInChildren<UnityEngine.UI.Image>(true))
-                if (image.name == "Compass tick")
-                {
-                    int index = tick++ - 12;
-                    float height = index % 4 == 0 ? 10 : 4;
-                    At(image.rectTransform, compassRegion, 190 + index * 14, -24 + height * .5f, 1, height, true);
-                    image.color = new Color(1, 1, 1, .4f);
-                }
-            Move("Heading index", compassRegion, 190, -21, 2, 12, true);
-            Style("Heading", compassRegion, 150, -37, 80, 22, 14, White, TextAlignmentOptions.Center);
-            Style("Capsule bearing", compassRegion, 125, -1, 130, 20, 12, Amber, TextAlignmentOptions.Center);
+                if (image.name == "Compass tick" || image.name == "Compass baseline" || image.name == "Heading index")
+                    image.gameObject.SetActive(false);
+            heading.gameObject.SetActive(false);
+            capsuleMarker.gameObject.SetActive(false);
+            navigation = HudCompass.Create(compassRegion, font, ringSprite);
 
-            interactionRegion = Region("Interaction region", BottomCenter, 0, 276, 640, 64);
+            interactionRegion = Region("Interaction region", BottomCenter, 0, 170, 640, 64);
             Style("Interaction", interactionRegion, 16, -10, 608, 44, 17, White, TextAlignmentOptions.Center);
             var jump = transform.parent.Find("Jump Charge") as RectTransform;
             if (jump) { jump.anchoredPosition = new Vector2(0, 210); jump.sizeDelta = new Vector2(220, 6); }
@@ -590,6 +613,12 @@ namespace MissionMoon
             objective.text = power && mission && mission.Installed ? power.Goal : mission ? mission.HudStep(hatchOpen) : "";
             if (currentMission != null) missionTitle.text = currentMission;
             if (currentStep != null) objective.text = currentStep;
+            if (missionNumber && director) missionNumber.text = director.CurrentMissionNumber.ToString("00");
+            if (director)
+            {
+                if (!missionRadio) missionRadio = MissionRadio.Create(this, font);
+                missionRadio.Observe(director, director.CurrentMissionNumber, power && power.FinalSystemsChecked);
+            }
             solarIcon.gameObject.SetActive(false);
             filterIcon.gameObject.SetActive(false);
             for (int i = 0; i < slotImages.Length; i++)
@@ -608,24 +637,25 @@ namespace MissionMoon
             }
             hatchKey.text = nearDoor ? (hatchOpen ? "F  Закрыть люк" : "F  Открыть люк") : "";
             action.text = prompt.Trim();
-            if (interactionRegion) interactionRegion.anchoredPosition = new Vector2(0, 276);
-            int degrees = Mathf.RoundToInt(eye.eulerAngles.y) % 360;
-            heading.SetText("{0:000}°", degrees);
-            bool returning = panel || (mission && mission.Carrying);
-            capsuleMarker.gameObject.SetActive(returning);
-            if (returning)
+            if (interactionRegion) interactionRegion.anchoredPosition = new Vector2(0, 170);
+            if (navigation)
             {
-                var toTarget = (panel ? panel : capsule).position - eye.position;
-                float bearing = Mathf.Atan2(toTarget.x,toTarget.z) * Mathf.Rad2Deg;
-                float offset = Mathf.DeltaAngle(eye.eulerAngles.y,bearing);
-                capsuleMarker.rectTransform.anchoredPosition = new Vector2(125 + Mathf.Clamp(offset * 2.6f, -125, 125), -1);
                 string target = !string.IsNullOrEmpty(markerName) ? markerName : panel ? (power && power.Carrying ? "УСТАНОВКА" : "ПАНЕЛЬ") : "КАПСУЛА";
-                capsuleMarker.text = offset < -56 ? "‹  " + target : offset > 56 ? target + "  ›" : "|  " + target;
+                navigation.Refresh(eye, panel ? panel : mission && mission.Carrying ? capsule : null, target);
             }
         }
 
         void LateUpdate()
         {
+            if (saveLabel)
+            {
+                bool visible = Time.unscaledTime < saveNoticeUntil;
+                saveLabel.gameObject.SetActive(visible);
+                saveSpinner.gameObject.SetActive(visible && !saveError);
+                bool writing = saveNoticeUntil - Time.unscaledTime > .8f;
+                saveLabel.text = saveError ? "ОШИБКА СОХРАНЕНИЯ" : writing ? "СОХРАНЕНИЕ…" : "СОХРАНЕНО";
+                if (writing) saveSpinner.rectTransform.Rotate(0, 0, -200 * Time.unscaledDeltaTime);
+            }
             if (!tablet) tablet = FindAnyObjectByType<SupplyTablet>();
             bool tabletOpen = tablet && tablet.IsOpen;
             if (missionRegion) missionRegion.gameObject.SetActive(!tabletOpen);
@@ -659,7 +689,7 @@ namespace MissionMoon
             if (!throwMeter) return;
             bool show=throwInventory && throwInventory.ShowThrowCharge;
             throwMeter.gameObject.SetActive(show);
-            aimDot.gameObject.SetActive(throwInventory && throwInventory.Holding);
+            aimDot.gameObject.SetActive(!tabletOpen && (!director || director.FirstPersonView));
             if (action) action.gameObject.SetActive(!show);
             if (interactionRegion) interactionRegion.gameObject.SetActive(!show && !tabletOpen && !string.IsNullOrWhiteSpace(action.text));
             if (!show) return;
@@ -684,6 +714,7 @@ namespace MissionMoon
                 case SupplyItemId.Platform: return "06-Platform";
                 case SupplyItemId.ChargingStation: return "07-Charging-Station";
                 case SupplyItemId.Hammer: return "08-Hammer";
+                case SupplyItemId.Medkit: return "17-Medkit";
                 default: return item.canMineIron ? "09-Pickaxe" : null;
             }
         }

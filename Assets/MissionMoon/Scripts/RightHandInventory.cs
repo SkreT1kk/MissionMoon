@@ -90,6 +90,18 @@ namespace MissionMoon
         }
 
         public CarryableItem SlotItem(int index) => index >= 0 && index < slots.Length ? slots[index] : null;
+        internal void ClearCheckpointSlots()
+        {
+            CancelThrowCharge();
+            System.Array.Clear(slots, 0, slots.Length);
+            RefreshHeldVisual();
+        }
+        internal void RestoreCheckpointSlot(int index, CarryableItem item)
+        {
+            if (index < 0 || index >= slots.Length || !item) return;
+            slots[index] = item;
+            item.Store(transform);
+        }
         public string SlotName(int index) => slots[index] ? slots[index].displayName : "";
         bool Reserved(int index) => index==0 && filter && filter.Carrying || index==1 && power && power.Carrying;
 
@@ -132,6 +144,8 @@ namespace MissionMoon
         public bool BeginThrowCharge()
         {
             CancelThrowCharge();
+            if (Available && Selected == 1 && power && power.Carrying)
+                return power.DropPanel(visual.view.transform);
             if (!Available || !VisibleItem) return false;
             visual.ForceFirstPerson();
             chargingItem=VisibleItem;

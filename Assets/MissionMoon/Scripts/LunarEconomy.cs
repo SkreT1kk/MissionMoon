@@ -29,6 +29,9 @@ namespace MissionMoon
         public int RawIron { get; private set; }
         public int Ingots { get; private set; }
         public int TotalIngotsCollected { get; private set; }
+        internal void RestoreBalances(int ore, int ingots, int total)
+        { RawIron = Mathf.Max(0, ore); Ingots = Mathf.Max(0, ingots); TotalIngotsCollected = Mathf.Max(0, total); }
+        internal SupplyItemId UndeliveredOrder => pending != null && !released ? pending.id : SupplyItemId.None;
         public float DrillCharge => inventory && inventory.VisibleItem && inventory.VisibleItem.supplyItem == SupplyItemId.Drill ? inventory.VisibleItem.charge : 0;
         public bool DeliveryBusy => pending != null;
         public int DeliverySecondsRemaining => DeliveryBusy && !released ? Mathf.CeilToInt(Mathf.Max(0, dropAt - flightTime)) : 0;
@@ -233,15 +236,15 @@ namespace MissionMoon
             if (!TryAim(3, out var hit)) return "";
             var station = hit.collider.GetComponentInParent<PlacedSupply>();
             if (!station) return "";
-            if (station.kind == SupplyItemId.Platform) return "ПЛОЩАДКА · МОЖНО СТАВИТЬ ОБЪЕКТЫ";
-            if (station.kind == SupplyItemId.ChargingStation) return "ЗАРЯДНАЯ СТАНЦИЯ · E НА РАЗЪЁМ ИЛИ ГНЕЗДО АККУМУЛЯТОРА";
-            if (station.Processing) return "ПЕЧЬ · ИДЁТ ПЛАВКА";
+            if (station.kind == SupplyItemId.Platform) return "УДЕРЖИВАЙ E — ПЕРЕНЕСТИ ПЛОЩАДКУ";
+            if (station.kind == SupplyItemId.ChargingStation) return "УДЕРЖИВАЙ E — ПЕРЕНЕСТИ СТАНЦИЮ";
+            if (station.Processing) return "ПЕЧЬ · ИДЁТ ПЛАВКА · УДЕРЖИВАЙ E — ПЕРЕНЕСТИ";
             if (pressed)
             {
                 station.TrySmelt(out string message);
                 Notify(message);
             }
-            return $"E — ПЕРЕПЛАВИТЬ {catalog.orePerIngot} РУДЫ В СЛИТОК";
+            return $"E — ПЛАВКА · УДЕРЖИВАЙ E — ПЕРЕНЕСТИ";
         }
 
         internal bool UsePortable(CarryableItem item)
@@ -249,7 +252,17 @@ namespace MissionMoon
             if (!item) return false;
             var reserve = director.player.GetComponent<OxygenReserve>();
             bool canCharge = reserve.Pressurized && director.airFilterMission && director.airFilterMission.Installed;
-            if (item.supplyItem == SupplyItemId.OxygenTank)
+            if (item.supplyItem == SupplyItemId.Medkit)
+            {
+                var rig = director.player.GetComponent<FirstPersonPlayer>();
+                if (!rig.LegsInjured) Notify("НОГИ ЗДОРОВЫ · АПТЕЧКА НЕ ПОТРАЧЕНА");
+                else if (inventory.ConsumeSelected(item))
+                {
+                    rig.HealLegs();
+                    Notify("НОГИ ВЫЛЕЧЕНЫ · СКОРОСТЬ ВОССТАНОВЛЕНА");
+                }
+            }
+            else if (item.supplyItem == SupplyItemId.OxygenTank)
             {
                 if (item.charge < 1 && canCharge)
                 {
@@ -274,24 +287,7 @@ namespace MissionMoon
                 if (drill.charge > 0) { Notify("В ДРЕЛИ УЖЕ ЕСТЬ ЗАРЯД"); return true; }
                 drill.SetCharge(item.charge);
                 director.RecordPreparedDrill();
-                var previous = drill.model.transform.Find("Installed drill battery");
-                if (previous) Destroy(previous.gameObject);
-                var battery = Instantiate(item.model, drill.model.transform);
-                battery.name = "Installed drill battery";
-                var socket = drill.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Drill battery socket");
-                battery.transform.position = socket ? socket.position : drill.transform.position;
-                battery.transform.localRotation = Quaternion.identity;
-                var renderers = battery.GetComponentsInChildren<Renderer>();
-                if (renderers.Length > 0)
-                {
-                    var b = renderers[0].bounds;
-                    foreach (var r in renderers) b.Encapsulate(r.bounds);
-                    battery.transform.localScale *= .16f / Mathf.Max(b.size.x, b.size.y, b.size.z);
-                    var after = renderers[0].bounds;
-                    foreach (var r in renderers) after.Encapsulate(r.bounds);
-                    battery.transform.position += (socket ? socket.position : drill.transform.position) - after.center;
-                }
-                foreach (var c in battery.GetComponentsInChildren<Collider>()) c.enabled = false;
+                AttachDrillBatteryVisual(drill, item.model);
                 inventory.ConsumeSelected(item);
                 Notify("АККУМУЛЯТОР УСТАНОВЛЕН В ДРЕЛЬ");
             }
@@ -309,6 +305,28 @@ namespace MissionMoon
             director.player.GetComponent<AstronautPlayerVisual>().ForceFirstPerson();
             inventory.RefreshHeldVisual();
             return true;
+        }
+
+        internal void AttachDrillBatteryVisual(CarryableItem drill, GameObject batteryModel)
+        {
+                var previous = drill.model.transform.Find("Installed drill battery");
+                if (previous) Destroy(previous.gameObject);
+                var battery = Instantiate(batteryModel, drill.model.transform);
+                battery.name = "Installed drill battery";
+                var socket = drill.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Drill battery socket");
+                battery.transform.position = socket ? socket.position : drill.transform.position;
+                battery.transform.localRotation = Quaternion.identity;
+                var renderers = battery.GetComponentsInChildren<Renderer>();
+                if (renderers.Length > 0)
+                {
+                    var b = renderers[0].bounds;
+                    foreach (var r in renderers) b.Encapsulate(r.bounds);
+                    battery.transform.localScale *= .16f / Mathf.Max(b.size.x, b.size.y, b.size.z);
+                    var after = renderers[0].bounds;
+                    foreach (var r in renderers) after.Encapsulate(r.bounds);
+                    battery.transform.position += (socket ? socket.position : drill.transform.position) - after.center;
+                }
+                foreach (var c in battery.GetComponentsInChildren<Collider>()) c.enabled = false;
         }
 
         internal bool ConsumeDrillCharge(float amount = .04f)

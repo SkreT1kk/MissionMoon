@@ -480,6 +480,7 @@ namespace MissionMoon
             SupplyItemId.Platform => "06-Platform",
             SupplyItemId.ChargingStation => "07-Charging-Station",
             SupplyItemId.Hammer => "08-Hammer",
+            SupplyItemId.Medkit => "17-Medkit",
             _ => null
         };
 

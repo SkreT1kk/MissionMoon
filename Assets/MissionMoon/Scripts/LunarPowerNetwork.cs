@@ -177,18 +177,19 @@ namespace MissionMoon
             {
                 if (!candidate || !candidate.gameObject.activeInHierarchy) continue;
                 Vector3 p = position(candidate), toCamera = camera.position - p;
-                if (Vector3.Distance(eye.position, p) > 3.2f || Vector3.Dot(outward(candidate), toCamera.normalized) < .02f) continue;
+                if (Vector3.Distance(eye.position, p) > 3.8f || Vector3.Dot(outward(candidate), toCamera.normalized) < -.15f) continue;
                 float along = Vector3.Dot(p - camera.position, camera.forward);
                 if (along < 0 || along > 7) continue;
                 float miss = Vector3.Distance(camera.position + camera.forward * along, p);
-                if (miss > .15f || along > best) continue;
+                float score = miss + along * .008f;
+                if (miss > .24f || score > best) continue;
                 bool visible = true;
                 foreach (var hit in Physics.RaycastAll(camera.position, (p - camera.position).normalized, toCamera.magnitude,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                     if (!Contains(owner(candidate), hit.collider) && !hit.collider.transform.IsChildOf(director.player.transform))
                     { visible = false; break; }
                 if (!visible) continue;
-                best = along;
+                best = score;
                 target = candidate;
             }
             return target;
@@ -259,6 +260,20 @@ namespace MissionMoon
             cables.Add(wire);
             if (wire == preview) { preview = null; start = null; }
             economy.Notify("ПРОВОД ПОДКЛЮЧЁН");
+            return true;
+        }
+
+        internal bool RestoreConnection(PowerPort output, PowerPort input)
+        {
+            if (!CanConnect(output, input, out _)) return false;
+            var go = new GameObject("Restored power cable");
+            go.transform.SetParent(transform, false);
+            var wire = go.AddComponent<PowerCable>();
+            wire.Initialize(this);
+            wire.Preview(output, input, input.Position);
+            output.Cable = input.Cable = wire;
+            wire.Complete(output, input);
+            cables.Add(wire);
             return true;
         }
 

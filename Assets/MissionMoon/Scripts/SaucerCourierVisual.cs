@@ -24,6 +24,10 @@ namespace MissionMoon
         {
             hoverHeight = Mathf.Max(4, height);
             model = housing;
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+                if (renderer.name.StartsWith("Supply parcel", System.StringComparison.Ordinal) ||
+                    renderer.name.StartsWith("Supply canister", System.StringComparison.Ordinal))
+                    renderer.forceRenderingOff = true;
             effects = authoredEffects;
             view = camera;
             beam = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.StartsWith("CARGO_LIGHT"));

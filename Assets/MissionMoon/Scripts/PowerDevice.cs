@@ -78,5 +78,6 @@ namespace MissionMoon
 
         internal void ChangeEnergy(float amount) => storedEnergy = Mathf.Clamp(storedEnergy + amount, 0, capacity);
         internal void ResetEnergy() { storedEnergy = 0; Powered = false; NetworkGeneration = NetworkConsumption = 0; }
+        internal void RestoreEnergy(float amount) => storedEnergy = Mathf.Clamp(amount, 0, capacity);
     }
 }
