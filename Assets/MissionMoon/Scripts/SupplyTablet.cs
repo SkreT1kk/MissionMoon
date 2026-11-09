@@ -34,7 +34,7 @@ namespace MissionMoon
         TMP_FontAsset font;
         Material displayFont;
         Texture2D casingWear, displayGrain;
-        TextMeshProUGUI walletLabel, orderStatus;
+        TextMeshProUGUI walletLabel, ingotWalletLabel, orderStatus;
         float progress;
         int selection, layer, layerMask;
         int hoveredCard = -1, hoveredOrder = -1, pressedOrder = -1, clickedOrder = -1;
@@ -229,7 +229,8 @@ namespace MissionMoon
 
         void UpdateShop()
         {
-            walletLabel.text = $"РУДА  {economy.RawIron}   |   СЛИТКИ  {economy.Ingots}";
+            walletLabel.text = "×" + economy.RawIron;
+            ingotWalletLabel.text = "×" + economy.Ingots;
             string status = economy.Status;
             if (IsOpen && hoveredOrder >= 0 && string.IsNullOrEmpty(status))
                 economy.CanOrder(hoveredOrder, out status);
@@ -414,7 +415,10 @@ namespace MissionMoon
             Panel(content, "Signal lamp", 36, 31, 11, 11, Accent);
             Label(content, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
             Label(content, "Title", "Магазин", 34, 51, 620, 58, 46, Pale);
-            walletLabel = Label(content, "Currency", "", 590, 54, 375, 52, 20, Pale, TextAlignmentOptions.Right);
+            PaymentIcon(content, "Ore balance icon", IronMaterial.Ore, 656, 59, 42);
+            walletLabel = Label(content, "Currency", "", 703, 54, 78, 52, 25, Pale, TextAlignmentOptions.Left);
+            PaymentIcon(content, "Ingot balance icon", IronMaterial.Ingot, 795, 59, 42);
+            ingotWalletLabel = Label(content, "Metal currency", "", 842, 54, 123, 52, 25, Pale, TextAlignmentOptions.Left);
             Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 114, 550, 19, 17, Muted);
 
             float cardHeight = Mathf.Min(MaxCardHeight, 384f / Catalog.products.Length - 4f);
@@ -441,7 +445,8 @@ namespace MissionMoon
                     Label(card, "Product mark", product.mark, 12, 3, 63, cardHeight - 6, 20, Accent, TextAlignmentOptions.Center);
 
                 Label(card, "Product name", product.title, 88, 0, 488, cardHeight, 27, Pale);
-                Label(card, "Price", Price(product), 590, 0, 160, cardHeight, 23, Accent, TextAlignmentOptions.Right);
+                PaymentIcon(card, "Price resource icon", product.payment, 600, 1, cardHeight - 2);
+                Label(card, "Price", "×" + product.price, 646, 0, 104, cardHeight, 25, Accent, TextAlignmentOptions.Left);
                 orderButtons[i] = Panel(card, "Order", 782, 4, 146, cardHeight - 8, Accent);
                 Label(card, "Order label", "Заказать", 782, 4, 146, cardHeight - 8, 24, ScreenColor, TextAlignmentOptions.Center);
             }
@@ -474,12 +479,20 @@ namespace MissionMoon
             SupplyItemId.Battery => "05-Battery",
             SupplyItemId.Platform => "06-Platform",
             SupplyItemId.ChargingStation => "07-Charging-Station",
+            SupplyItemId.Hammer => "08-Hammer",
             _ => null
         };
 
-        static string Price(SupplyCatalog.Product product) =>
-            $"{(product.payment == IronMaterial.Ore ? "РУДА" : "СЛИТКИ")} · {product.price}";
-
+        static void PaymentIcon(Transform parent, string name, IronMaterial resource, float x, float y, float size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            Place(go, parent, x, y, size, size);
+            var image = go.GetComponent<UnityEngine.UI.Image>();
+            image.sprite = Resources.Load<Sprite>("SupplyTablet/Icons/" +
+                (resource == IronMaterial.Ore ? "12-IronOre" : "13-IronIngot"));
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+        }
         static RectTransform Place(GameObject item, Transform parent, float x, float y, float width, float height)
         {
             var rect = (RectTransform)item.transform;

@@ -26,10 +26,16 @@ namespace MissionMoon
         RightHandInventory equipment;
         MissionHud hud;
         SupplyTablet tablet;
+        ShipRepair shipRepair;
         LunarEconomy economy;
         SupplyPlacement placement;
         LunarPowerNetwork powerNetwork;
         MethaneMine mine;
+        bool airRestored, roverAtBase, panelRecovered, panelInstalledOnce;
+        bool batteryCharged, drillPrepared, expeditionReady, reachedLake, methaneDelivered;
+        float nextPlatformCheck;
+        bool hasPlatform, hasFurnace, hasChargingStation, hasDrill, hasOxygenTank, oxygenTankFull, hasMethaneTank, hasHammer;
+        CarryableItem drillFound;
         internal bool WiringInUse { get; private set; }
         internal bool PlacementInUse { get; private set; }
         internal bool TabletInUse { get; private set; }
@@ -55,6 +61,8 @@ namespace MissionMoon
             player.GetComponent<FirstPersonPlayer>().CreateJumpMeter(hint.GetComponentInParent<Canvas>());
             if (!player.TryGetComponent(out oxygen)) oxygen = player.gameObject.AddComponent<OxygenReserve>();
             economy = GetComponent<LunarEconomy>();
+            shipRepair = GetComponent<ShipRepair>();
+            if (!shipRepair) shipRepair = gameObject.AddComponent<ShipRepair>();
             placement = player.GetComponent<SupplyPlacement>();
             powerNetwork = GetComponent<LunarPowerNetwork>();
             mine = FindAnyObjectByType<MethaneMine>();
@@ -83,6 +91,14 @@ namespace MissionMoon
         }
         public void RestartIntro()
         {
+            airRestored = roverAtBase = panelRecovered = panelInstalledOnce = false;
+            batteryCharged = drillPrepared = expeditionReady = reachedLake = methaneDelivered = false;
+            hasPlatform = hasFurnace = hasChargingStation = hasDrill = hasOxygenTank = hasMethaneTank = hasHammer = false;
+            oxygenTankFull = false;
+            drillFound = null;
+            nextPlatformCheck = 0;
+            if (crashStates) crashStates.ResetRepairs();
+            if (shipRepair) shipRepair.Clear();
             if(roverBurst){roverBurst.SetActive(false);Destroy(roverBurst);roverBurst=null;}
             suitOxygenDepleted = false;
             hypoxia = 0;
@@ -304,6 +320,16 @@ namespace MissionMoon
             WiringInUse = powerNetwork && powerNetwork.Active;
             PlacementInUse = placement && placement.ReadInput(keys, Mouse.current, keys != null && !seated && !TabletInUse && !WiringInUse);
             bool mineControls = mine && mine.ProcessInput(keys, keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !seated);
+            bool canFuelShip = shipPower && !shipPower.MethaneFueled && !seated && oxygen.InsideCabin &&
+                shipPower.NearPilot(player.transform.position) && equipment && equipment.VisibleItem &&
+                equipment.VisibleItem.supplyItem == SupplyItemId.MethaneTank && equipment.VisibleItem.charge >= .999f &&
+                !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !mineControls;
+            if (canFuelShip && keys != null && keys.eKey.wasPressedThisFrame && shipPower.TryFuel(equipment.VisibleItem))
+            {
+                equipment.RefreshHeldVisual();
+                if (economy) economy.Notify("КОРАБЛЬ ЗАПРАВЛЕН МЕТАНОМ");
+                keys = null;
+            }
             if (!mineControls && keys != null && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !seated && keys.eKey.wasPressedThisFrame && economy)
                 if (economy.UsePortable(equipment.VisibleItem)) keys = null;
             if (TabletInUse) keys = null;
@@ -403,7 +429,17 @@ namespace MissionMoon
                         filterHint = miningHint;
                 }
             }
+            if (shipRepair)
+            {
+                shipRepair.Clear();
+                if (!riding && !TabletInUse && !PlacementInUse && !WiringInUse && !powerControls && !oxygen.Thrusting)
+                {
+                    string repairHint = shipRepair.TickRepair(equipment, keys != null && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+                    if (!string.IsNullOrEmpty(repairHint)) filterHint = repairHint;
+                }
+            }
             if (mine && !string.IsNullOrEmpty(mine.Hint) && string.IsNullOrEmpty(filterHint)) filterHint = mine.Hint;
+            if (canFuelShip && shipPower && !shipPower.MethaneFueled) filterHint = "E — ЗАПРАВИТЬ КОРАБЛЬ МЕТАНОМ";
             if (string.IsNullOrEmpty(filterHint) && equipment.VisibleItem)
             {
                 var heldSupply = equipment.VisibleItem;
@@ -424,8 +460,11 @@ namespace MissionMoon
                 hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.RightLeg, legDamage);
                 hud.BodyStatus.SetDamage(AstronautStatusGraphic.BodyPart.Torso, rig.BodyInjured ? .55f + Mathf.PingPong(Time.time * 2f, .45f) : 0);
             }
+            UpdateMissionProgress();
+            GetMissionObjective(out string missionTitle, out string missionStep, out Transform target, out string targetName);
             hud.Refresh(oxygen,airFilterMission,riding ? view.transform : rig.eye,keys,
-                nearDoor && !TabletInUse,HatchOpen,refillEnabled,TabletInUse ? "" : filterHint,exitPoint,shipPower && airFilterMission.Installed ? shipPower.NavigationTarget : riding ? rover.SolarPanel : null,shipPower,equipment);
+                nearDoor && !TabletInUse,HatchOpen,refillEnabled,TabletInUse ? "" : filterHint,exitPoint,
+                target,shipPower,equipment,missionTitle,missionStep,targetName);
             float haze = Mathf.SmoothStep(0f, .23f, Mathf.InverseLerp(0f, .34f, hypoxia));
             float clouding = Mathf.SmoothStep(0f, .36f, Mathf.InverseLerp(.27f, .72f, hypoxia));
             float blackout = Mathf.SmoothStep(0f, .37f, Mathf.InverseLerp(.65f, 1f, hypoxia));
@@ -437,6 +476,158 @@ namespace MissionMoon
                 oxygen.SuitLeak && !oxygen.Pressurized ? "РАЗГЕРМЕТИЗАЦИЯ СКАФАНДРА    •    ВЕРНИСЬ В КАБИНУ" :
                 Time.time < oxygenReturnMessageUntil ? "КИСЛОРОД ЗАКОНЧИЛСЯ    •    ВОЗВРАТ В КАБИНУ" : "";
             if (player.transform.position.y < -20 && (!mine || !mine.ContainsSafeDepth(player.transform.position))) rig.Teleport(spawn.position+Vector3.up*.1f);
+        }
+
+        void UpdateMissionProgress()
+        {
+            if (airFilterMission && airFilterMission.Installed && oxygen.Pressurized &&
+                oxygen.Amount >= oxygen.capacity * .99f) airRestored = true;
+            if (rover && rover.Riding && !rover.Crashed && ship &&
+                Vector3.Distance(rover.transform.position, ship.position) <= 25f) roverAtBase = true;
+            if (shipPower && (shipPower.Carrying || shipPower.PanelInstalled)) panelRecovered = true;
+            if (shipPower && shipPower.PanelInstalled) panelInstalledOnce = true;
+            if (mine && mine.NearLake(player.transform.position)) reachedLake = true;
+            if (shipPower && shipPower.MethaneFueled) methaneDelivered = true;
+            for (int i = 0; i < 3 && equipment; i++)
+            {
+                var item = equipment.SlotItem(i);
+                if (item && item.supplyItem == SupplyItemId.MethaneTank && item.charge >= .999f &&
+                    ship && Vector3.Distance(player.transform.position, ship.position) <= 25f) methaneDelivered = true;
+            }
+            if (Time.time >= nextPlatformCheck)
+            {
+                nextPlatformCheck = Time.time + 1f;
+                hasPlatform = hasFurnace = hasChargingStation = false;
+                foreach (var structure in FindObjectsByType<PlacedSupply>(FindObjectsSortMode.None))
+                {
+                    if (structure.kind == SupplyItemId.Platform) hasPlatform = true;
+                    else if (structure.kind == SupplyItemId.Furnace) hasFurnace = true;
+                    else if (structure.kind == SupplyItemId.ChargingStation) hasChargingStation = true;
+                }
+                hasDrill = hasOxygenTank = hasMethaneTank = hasHammer = false;
+                oxygenTankFull = false;
+                drillFound = null;
+                foreach (var item in FindObjectsByType<CarryableItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    if (item.supplyItem == SupplyItemId.Drill) { hasDrill = true; if (!drillFound || item.charge > drillFound.charge) drillFound = item; }
+                    else if (item.supplyItem == SupplyItemId.OxygenTank) { hasOxygenTank = true; if (item.charge >= .99f) oxygenTankFull = true; }
+                    else if (item.supplyItem == SupplyItemId.MethaneTank) hasMethaneTank = true;
+                    else if (item.supplyItem == SupplyItemId.Hammer) hasHammer = true;
+                }
+            }
+            if (drillFound && drillFound.charge > 0) { drillPrepared = true; batteryCharged = true; }
+            if (drillPrepared && oxygenTankFull && hasMethaneTank) expeditionReady = true;
+        }
+
+        internal void RecordChargedBattery() => batteryCharged = true;
+        internal void RecordPreparedDrill() { drillPrepared = true; batteryCharged = true; }
+
+        void GetMissionObjective(out string title, out string step, out Transform target, out string targetName)
+        {
+            target = null;
+            targetName = "";
+            if (!airRestored)
+            {
+                title = "ВОССТАНОВИТЬ ВОЗДУХ";
+                step = airFilterMission && airFilterMission.Installed
+                    ? (HatchOpen ? "Закрой люк и пополни кислород" : "Пополняй кислород в кабине")
+                    : airFilterMission ? airFilterMission.HudStep(HatchOpen) : "Установи воздушный фильтр";
+                if (airFilterMission && airFilterMission.Carrying) { target = exitPoint; targetName = "КАПСУЛА"; }
+                else if (airFilterMission && !airFilterMission.Installed && airFilterMission.recoveryFilter)
+                    { target = airFilterMission.recoveryFilter.transform; targetName = "ФИЛЬТР"; }
+            }
+            else if (!roverAtBase && rover)
+            {
+                title = "ВЕРНУТЬ ЛУНОХОД";
+                step = rover.Riding ? "Привези луноход к кораблю" : "Найди луноход и сядь за руль";
+                target = rover.Riding ? exitPoint : rover.transform;
+                targetName = rover.Riding ? "КАПСУЛА" : "ЛУНОХОД";
+            }
+            else if (!panelRecovered && shipPower)
+            {
+                title = "НАЙТИ СОЛНЕЧНУЮ ПАНЕЛЬ";
+                step = "Доберись до панели и забери её";
+                target = shipPower.NavigationTarget;
+                targetName = "ПАНЕЛЬ";
+            }
+            else if (shipPower && !panelInstalledOnce)
+            {
+                title = "УСТАНОВИТЬ СОЛНЕЧНУЮ ПАНЕЛЬ";
+                step = !shipPower.Carrying ? "Подними солнечную панель" : hasPlatform
+                    ? "Установи панель на свободную площадку"
+                    : "Добудь руду и закажи площадку в планшете";
+                if (!shipPower.Carrying) { target = shipPower.NavigationTarget; targetName = "ПАНЕЛЬ"; }
+            }
+            else if (economy && economy.TotalIngotsCollected == 0)
+            {
+                title = "ПЕРЕПЛАВИТЬ РУДУ";
+                step = !hasFurnace ? "Закажи печь и установи её на площадку" :
+                    "Подключи печь к панели и переплавь руду";
+            }
+            else if (!batteryCharged)
+            {
+                title = "ЗАРЯДИТЬ АККУМУЛЯТОР";
+                step = !hasChargingStation ? "Закажи и установи зарядную станцию на площадку" :
+                    "Подключи станцию к панели и заряди аккумулятор";
+            }
+            else if (!expeditionReady)
+            {
+                title = "ПОДГОТОВИТЬСЯ К ПЕЩЕРЕ";
+                step = !hasDrill ? "Закажи дрель" : !drillPrepared ? "Вставь заряженный аккумулятор в дрель" :
+                    !hasOxygenTank ? "Закажи кислородный баллон" : !oxygenTankFull ?
+                    "Наполни кислородный баллон в герметичной кабине" : "Закажи баллон для метана";
+            }
+            else if (!reachedLake && mine)
+            {
+                title = "ДОБРАТЬСЯ ДО ОЗЕРА";
+                step = "Расчисти завал дрелью и перелети через пропасть";
+                target = mine.transform; targetName = "ПЕЩЕРА";
+            }
+            else if (!methaneDelivered && mine)
+            {
+                title = "ДОБЫТЬ МЕТАН";
+                bool holdingFull = false;
+                for (int i = 0; i < 3 && equipment; i++)
+                {
+                    var item = equipment.SlotItem(i);
+                    if (item && item.supplyItem == SupplyItemId.MethaneTank && item.charge >= .999f) holdingFull = true;
+                }
+                step = holdingFull ? "Верни полный баллон к кораблю" : !hasMethaneTank ?
+                    "Закажи баллон для метана" : "Наполни баллон у озера и вернись к кораблю";
+                target = holdingFull ? exitPoint : mine.transform; targetName = holdingFull ? "КАПСУЛА" : "ОЗЕРО";
+            }
+            else if (crashStates && !crashStates.AllRepaired)
+            {
+                title = "ПОЧИНИТЬ КОРАБЛЬ";
+                step = !hasHammer ? "Закажи молоток за слиток" :
+                    "Почини повреждения молотком · " + crashStates.RepairCount + "/5";
+                target = exitPoint; targetName = "КОРАБЛЬ";
+            }
+            else if (shipPower && !shipPower.MethaneFueled)
+            {
+                title = "ЗАПРАВИТЬ КОРАБЛЬ";
+                bool holdingFull = false;
+                for (int i = 0; i < 3 && equipment; i++)
+                {
+                    var item = equipment.SlotItem(i);
+                    if (item && item.supplyItem == SupplyItemId.MethaneTank && item.charge >= .999f) holdingFull = true;
+                }
+                step = holdingFull ? "С баллоном метана подойди к креслу пилота" :
+                    "Возьми полный баллон метана или наполни его у озера";
+                target = holdingFull || !mine ? exitPoint : mine.transform;
+                targetName = holdingFull || !mine ? "КОРАБЛЬ" : "ОЗЕРО";
+            }
+            else if (shipPower && !shipPower.FinalSystemsChecked)
+            {
+                title = "ПРОВЕРИТЬ КОРАБЛЬ";
+                step = HatchOpen ? "Закрой люк и проверь двигатель" : "Сядь в кресло пилота и проверь двигатель";
+                target = exitPoint; targetName = "КОРАБЛЬ";
+            }
+            else
+            {
+                title = "КОРАБЛЬ ВОССТАНОВЛЕН";
+                step = "Все системы готовы";
+            }
         }
         public void EndCaveFall()
         {

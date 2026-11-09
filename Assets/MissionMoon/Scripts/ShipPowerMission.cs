@@ -16,6 +16,8 @@ namespace MissionMoon
         PowerDevice solarDevice;
         public bool PilotSeated { get; private set; }
         public bool EngineChecked { get; private set; }
+        public bool MethaneFueled { get; private set; }
+        public bool FinalSystemsChecked { get; private set; }
         float yaw, pitch, messageUntil;
         string message;
         Vector3 panelStart;
@@ -34,6 +36,8 @@ namespace MissionMoon
         {
             if (PilotSeated) LeavePilot();
             Carrying = PanelInstalled = EngineChecked = false;
+            MethaneFueled = false;
+            FinalSystemsChecked = false;
             installedPanel.transform.position = panelStart;
             loosePanel.SetActive(true);
             installedPanel.SetActive(false);
@@ -43,9 +47,9 @@ namespace MissionMoon
         }
 
         public Transform NavigationTarget => PanelInstalled ? null : Carrying ? panelSocket : loosePanel.transform;
-        public string Goal => PanelInstalled && !Powered ?
+        public string Goal => director && director.crashStates && director.crashStates.AllRepaired ? "Корабль восстановлен" : PanelInstalled && !Powered ?
             (LunarDayNight.Instance && LunarDayNight.Instance.SunVisibility < .01f ? "Затмение · солнечная выработка остановлена" : "Панель в тени · перенеси её на свет") : !Powered ? (Carrying ? "Установи панель на свободную площадку" : "Забери солнечную панель в дальнем кратере") :
-            EngineChecked ? "Осмотри повреждённый двигатель снаружи" : "Сядь в кресло пилота и проверь запуск";
+            EngineChecked ? "Почини корабль молотком · " + (director.crashStates ? director.crashStates.RepairCount : 0) + "/5" : "Сядь в кресло пилота и проверь запуск";
         public bool NearPilot(Vector3 position)
         {
             var offset = position - pilotSeat.position;
@@ -164,11 +168,27 @@ namespace MissionMoon
             if (!director.airFilterMission.Installed) message = "ОТКАЗ · ВОССТАНОВИ ПОДАЧУ ВОЗДУХА";
             else if (!Powered) message = "ОТКАЗ · ПОДКЛЮЧИ СОЛНЕЧНУЮ ПАНЕЛЬ";
             else if (director.HatchOpen) message = "ЗАКРОЙ ЛЮК ПЕРЕД ПРОВЕРКОЙ";
+            else if (director.crashStates && director.crashStates.AllRepaired && !MethaneFueled) message = "ОТКАЗ · ЗАПРАВЬ КОРАБЛЬ МЕТАНОМ";
+            else if (director.crashStates && director.crashStates.AllRepaired &&
+                (!director.player.GetComponent<OxygenReserve>().Pressurized ||
+                 director.player.GetComponent<OxygenReserve>().Amount < director.player.GetComponent<OxygenReserve>().capacity * .99f))
+                message = "ДОЖДИСЬ ПОПОЛНЕНИЯ КИСЛОРОДА В КАБИНЕ";
             else
             {
                 EngineChecked = true;
-                message = "ПИТАНИЕ ЕСТЬ · ПОВРЕЖДЁН КОНТУР ДВИГАТЕЛЯ";
+                if (director.crashStates && director.crashStates.AllRepaired && MethaneFueled) FinalSystemsChecked = true;
+                message = director.crashStates && director.crashStates.AllRepaired ?
+                    "КОРАБЛЬ ВОССТАНОВЛЕН · СИСТЕМЫ ГОТОВЫ" : "ПИТАНИЕ ЕСТЬ · ПОВРЕЖДЁН КОНТУР ДВИГАТЕЛЯ";
             }
+        }
+
+        public bool TryFuel(CarryableItem tank)
+        {
+            if (MethaneFueled || !tank || tank.supplyItem != SupplyItemId.MethaneTank || tank.charge < .999f) return false;
+            tank.SetCharge(0);
+            MethaneFueled = true;
+            EngineChecked = false;
+            return true;
         }
 
         public void ReturnPanel()
@@ -184,7 +204,7 @@ namespace MissionMoon
             if (!director) return;
             powerDisplay.text = Powered ? "СЕТЬ ВКЛ. · " + solarDevice.Generation.ToString("0.0") : PanelInstalled ? "НЕТ ГЕНЕРАЦИИ" : "НЕТ СЕТИ";
             oxygenDisplay.text = director.airFilterMission.Installed ? "ФИЛЬТР В НОРМЕ" : "НЕТ ФИЛЬТРА";
-            engineDisplay.text = EngineChecked ? "НУЖЕН РЕМОНТ" : Powered ? "К ПРОВЕРКЕ" : "ОЖИДАНИЕ";
+            engineDisplay.text = director.crashStates && director.crashStates.AllRepaired ? "ENGINE / REPAIRED" : EngineChecked ? "НУЖЕН РЕМОНТ" : Powered ? "К ПРОВЕРКЕ" : "ОЖИДАНИЕ";
             powerDisplay.color = Powered ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
             oxygenDisplay.color = director.airFilterMission.Installed ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
             powerLamp.GetPropertyBlock(lightState);

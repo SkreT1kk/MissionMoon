@@ -61,6 +61,7 @@ namespace MissionMoon
             if (index < 0 || index >= 2 || batteries[index] || !battery || battery.supplyItem != SupplyItemId.Battery) return false;
             if (!inventory.TransferSelectedTo(battery, transform)) return false;
             batteries[index] = battery;
+            if (battery.charge >= .99f && network) network.GetComponent<MoonCrashDirector>()?.RecordChargedBattery();
             UpdateVisual(index);
             return true;
         }
@@ -94,6 +95,7 @@ namespace MissionMoon
         {
             if (!batteries[index] || energy <= 0) return;
             batteries[index].SetCharge(batteries[index].charge + energy / BatteryEnergy);
+            if (batteries[index].charge >= .99f && network) network.GetComponent<MoonCrashDirector>()?.RecordChargedBattery();
         }
 
         void ClearVisual(int index)

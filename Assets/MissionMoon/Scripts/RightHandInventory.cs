@@ -89,6 +89,7 @@ namespace MissionMoon
             arm.SetActive(false);
         }
 
+        public CarryableItem SlotItem(int index) => index >= 0 && index < slots.Length ? slots[index] : null;
         public string SlotName(int index) => slots[index] ? slots[index].displayName : "";
         bool Reserved(int index) => index==0 && filter && filter.Carrying || index==1 && power && power.Carrying;
 
@@ -199,6 +200,13 @@ namespace MissionMoon
         {
             items.Add(item);
             minedDrops.Add(item);
+        }
+
+        internal void PlayRepairSwing()
+        {
+            visual.ForceFirstPerson();
+            miningSwingDuration = .28f;
+            miningSwingUntil = Time.time + miningSwingDuration;
         }
 
         internal string MineAt(Camera camera, bool pressed)

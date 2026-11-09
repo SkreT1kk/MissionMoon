@@ -28,6 +28,7 @@ namespace MissionMoon
         public TMP_FontAsset Typeface => director.status.font;
         public int RawIron { get; private set; }
         public int Ingots { get; private set; }
+        public int TotalIngotsCollected { get; private set; }
         public float DrillCharge => inventory && inventory.VisibleItem && inventory.VisibleItem.supplyItem == SupplyItemId.Drill ? inventory.VisibleItem.charge : 0;
         public bool DeliveryBusy => pending != null;
         public int DeliverySecondsRemaining => DeliveryBusy && !released ? Mathf.CeilToInt(Mathf.Max(0, dropAt - flightTime)) : 0;
@@ -71,7 +72,7 @@ namespace MissionMoon
         {
             if (!item || item.material == IronMaterial.None || item.Stored) return false;
             if (item.material == IronMaterial.Ore) RawIron++;
-            else Ingots++;
+            else { Ingots++; TotalIngotsCollected++; }
             item.Store(inventory.transform);
             Notify(item.material == IronMaterial.Ore ? "РУДА +1" : "СЛИТОК +1");
             return true;
@@ -272,6 +273,7 @@ namespace MissionMoon
                 if (item.charge <= 0) { Notify("АККУМУЛЯТОР ПУСТ"); return true; }
                 if (drill.charge > 0) { Notify("В ДРЕЛИ УЖЕ ЕСТЬ ЗАРЯД"); return true; }
                 drill.SetCharge(item.charge);
+                director.RecordPreparedDrill();
                 var previous = drill.model.transform.Find("Installed drill battery");
                 if (previous) Destroy(previous.gameObject);
                 var battery = Instantiate(item.model, drill.model.transform);
@@ -332,6 +334,7 @@ namespace MissionMoon
                 if (structure) { structure.gameObject.SetActive(false); Destroy(structure.gameObject); }
             structures.Clear();
             RawIron = Ingots = 0;
+            TotalIngotsCollected = 0;
 
             notice = "";
             noticeUntil = 0;

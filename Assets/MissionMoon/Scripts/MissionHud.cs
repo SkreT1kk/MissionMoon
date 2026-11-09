@@ -22,6 +22,8 @@ namespace MissionMoon
         [SerializeField] RectTransform oxygenFill, filterIcon, solarIcon;
         [SerializeField] TextMeshProUGUI capsuleMarker;
         [SerializeField] UnityEngine.UI.Image[] rings = new UnityEngine.UI.Image[3];
+        readonly UnityEngine.UI.Image[] slotImages = new UnityEngine.UI.Image[3];
+        readonly string[] slotImageKeys = new string[3];
         bool ownsRing;
         int selectedSlot;
         RectTransform throwMeter;
@@ -29,7 +31,7 @@ namespace MissionMoon
         GameObject throwReady;
         RightHandInventory throwInventory;
         LunarEconomy economy;
-        TextMeshProUGUI supplyBalance, supplyNotice;
+        TextMeshProUGUI supplyBalance, ingotBalance, supplyNotice;
         RectTransform missionRegion, compassRegion, inventoryRegion, controlsRegion, deliveryRegion, interactionRegion;
         RectTransform suitRegion, compactSuitRegion;
         TextMeshProUGUI compactOxygen;
@@ -64,6 +66,7 @@ namespace MissionMoon
             var existing = canvas.GetComponentInChildren<MissionHud>(true);
             if (existing)
             {
+                existing.RestoreBindings(style.font);
                 existing.ApplyHudStyle();
                 existing.EnsureThrowMeter();
                 existing.ApplyLayout();
@@ -80,6 +83,60 @@ namespace MissionMoon
             hud.Build(style.font);
             go.SetActive(false);
             return hud;
+        }
+
+        void RestoreBindings(TMP_FontAsset typeface)
+        {
+            font = typeface;
+            TextMeshProUGUI Text(string name)
+            {
+                var rect = FindElement(name);
+                return rect && rect.TryGetComponent<TextMeshProUGUI>(out var text) ? text :
+                    Label(name, "", TopLeft, 0, 0, 160, 30, 18, White, TextAlignmentOptions.Left);
+            }
+            UnityEngine.UI.Image Picture(string name)
+            {
+                var rect = FindElement(name);
+                return rect && rect.TryGetComponent<UnityEngine.UI.Image>(out var image) ? image :
+                    Image(name, BottomCenter, 0, 0, 60, 60, White, ringSprite);
+            }
+
+            supplyBalance = Text("Supply balance");
+            ingotBalance = Text("Metal balance");
+            supplyNotice = Text("Supply notice");
+            missionTitle = Text("Mission title");
+            objective = Text("Current step");
+            oxygenValue = Text("Oxygen value");
+            oxygenState = Text("Suit status");
+            heading = Text("Heading");
+            action = Text("Interaction");
+            hatchKey = Text("Hatch control");
+            capsuleMarker = Text("Capsule bearing");
+            oxygenFill = Picture("Tank fill").rectTransform;
+            filterIcon = Picture("Filter cartridge").rectTransform;
+            solarIcon = Picture("Solar panel inventory").rectTransform;
+            rings = new UnityEngine.UI.Image[3];
+            itemNames = new TextMeshProUGUI[3];
+            for (int i = 0; i < 3; i++)
+            {
+                rings[i] = Picture("Slot " + (i + 1));
+                itemNames[i] = Text("Slot item " + (i + 1));
+            }
+            BodyStatus = GetComponentInChildren<AstronautStatusGraphic>(true);
+            var used = new System.Collections.Generic.HashSet<Component>
+            {
+                missionTitle, objective, oxygenValue, oxygenState, heading, action, hatchKey, capsuleMarker,
+                supplyBalance, ingotBalance, supplyNotice, oxygenFill.GetComponent<UnityEngine.UI.Image>(),
+                filterIcon.GetComponent<UnityEngine.UI.Image>(), solarIcon.GetComponent<UnityEngine.UI.Image>()
+            };
+            foreach (var ring in rings) used.Add(ring);
+            foreach (var label in itemNames) used.Add(label);
+            foreach (var chosen in used)
+            {
+                if (!chosen) continue;
+                foreach (var duplicate in GetComponentsInChildren(chosen.GetType(), true))
+                    if (duplicate != chosen && duplicate.name == chosen.name) duplicate.gameObject.SetActive(false);
+            }
         }
 
         void Build(TMP_FontAsset typeface)
@@ -185,7 +242,14 @@ namespace MissionMoon
 
             var resources = Region("Resources region", Vector2.one, -40, -40, 316, 78);
             Caption(resources, "Resources caption", "РЕСУРСЫ", 20, -13, 276);
-            Style("Supply balance", resources, 20, -38, 276, 28, 19, White);
+            supplyBalance = Style("Supply balance", resources, 62, -38, 88, 32, 23, Amber);
+            if (!ingotBalance)
+                ingotBalance = Label("Metal balance", "", TopLeft, 0, 0, 88, 32, 23, Amber, TextAlignmentOptions.TopLeft);
+            At(ingotBalance.rectTransform, resources, 208, -38, 88, 32);
+            ingotBalance.fontSize = 23;
+            ingotBalance.color = Amber;
+            ResourceIcon(resources, "Ore resource icon", "12-IronOre", 20);
+            ResourceIcon(resources, "Ingot resource icon", "13-IronIngot", 166);
             deliveryRegion = Region("Delivery region", Vector2.one, -40, -130, 316, 92);
             Caption(deliveryRegion, "Delivery caption", "ЛУННАЯ ДОСТАВКА", 20, -13, 276);
             Style("Supply notice", deliveryRegion, 20, -37, 276, 38, 16, White);
@@ -216,13 +280,24 @@ namespace MissionMoon
             compactOxygen.fontStyle = FontStyles.Normal;
             compactOxygen.outlineWidth = .08f;
 
-            inventoryRegion = Region("Inventory region", BottomCenter, 0, 40, 328, 146);
+            inventoryRegion = Region("Inventory region", BottomCenter, 0, 20, 328, 146, false);
+            var inventoryPlate = inventoryRegion.Find("Plate");
+            if (inventoryPlate) inventoryPlate.gameObject.SetActive(false);
             for (int i = 0; i < rings.Length; i++)
             {
                 float x = 64 + i * 100;
                 Move($"Slot {i + 1}", inventoryRegion, x, -49, 76, 76, true);
                 slotKeys[i] = Style($"Slot key {i + 1}", inventoryRegion, x - 10, -86, 20, 18, 12, White, TextAlignmentOptions.Center);
                 Style($"Slot item {i + 1}", inventoryRegion, x - 45, -111, 90, 31, 13, Muted, TextAlignmentOptions.Top);
+                string iconName = "Slot icon " + i;
+                var existing = FindElement(iconName);
+                slotImages[i] = existing ? existing.GetComponent<UnityEngine.UI.Image>() :
+                    Image(iconName, BottomCenter, 0, 0, 38, 38, Color.white);
+                At(slotImages[i].rectTransform, inventoryRegion, x, -49, 38, 38, true);
+                slotImages[i].preserveAspect = true;
+                slotImages[i].raycastTarget = false;
+                slotImages[i].color = Color.white;
+                slotImageKeys[i] = null;
                 itemNames[i].enableAutoSizing = true;
                 itemNames[i].fontSizeMin = 11;
                 itemNames[i].fontSizeMax = 13;
@@ -317,6 +392,18 @@ namespace MissionMoon
             label.color = color;
             label.alignment = alignment;
             return label;
+        }
+
+        void ResourceIcon(Transform parent, string name, string sprite, float x)
+        {
+            var rect = FindElement(name);
+            var image = rect ? rect.GetComponent<UnityEngine.UI.Image>() :
+                Image(name, TopLeft, 0, 0, 36, 36, Color.white);
+            At(image.rectTransform, parent, x, -33, 36, 36);
+            image.sprite = Resources.Load<Sprite>("SupplyTablet/Icons/" + sprite);
+            image.color = Color.white;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
         }
 
         void Caption(Transform parent, string name, string text, float x, float y, float width)
@@ -431,9 +518,9 @@ namespace MissionMoon
 
         void EnsureThrowMeter()
         {
+            if (!economy) economy = FindAnyObjectByType<LunarEconomy>();
             if (!supplyBalance)
             {
-                economy = FindAnyObjectByType<LunarEconomy>();
                 supplyBalance = Label("Supply balance", "", TopLeft, 252, -215, 352, 26, 18, Amber, TextAlignmentOptions.Left);
                 supplyNotice = Label("Supply notice", "", TopLeft, 296, -248, 440, 34, 18, White, TextAlignmentOptions.Left);
             }
@@ -471,7 +558,8 @@ namespace MissionMoon
         }
 
         public void Refresh(OxygenReserve oxygen, AirFilterMission mission, Transform eye, Keyboard keys,
-            bool nearDoor, bool hatchOpen, bool refillEnabled, string prompt, Transform capsule, Transform panel = null, ShipPowerMission power = null, RightHandInventory equipment = null)
+            bool nearDoor, bool hatchOpen, bool refillEnabled, string prompt, Transform capsule, Transform panel = null, ShipPowerMission power = null, RightHandInventory equipment = null,
+            string currentMission = null, string currentStep = null, string markerName = null)
         {
             if (keys != null)
             {
@@ -500,8 +588,24 @@ namespace MissionMoon
                 oxygen.Pressurized ? (refillEnabled ? "ПОПОЛНЕНИЕ O2" : "ПОПОЛНЕНИЕ НЕДОСТУПНО") : "ЗАПАС СКАФАНДРА";
             missionTitle.text = power && mission && mission.Installed ? (power.EngineChecked ? "ПРОВЕРИТЬ ДВИГАТЕЛЬ" : "ВОССТАНОВИТЬ ПИТАНИЕ") : "ВОССТАНОВИТЬ ВОЗДУХ";
             objective.text = power && mission && mission.Installed ? power.Goal : mission ? mission.HudStep(hatchOpen) : "";
-            solarIcon.gameObject.SetActive(power && power.Carrying);
-            filterIcon.gameObject.SetActive(mission && mission.Carrying);
+            if (currentMission != null) missionTitle.text = currentMission;
+            if (currentStep != null) objective.text = currentStep;
+            solarIcon.gameObject.SetActive(false);
+            filterIcon.gameObject.SetActive(false);
+            for (int i = 0; i < slotImages.Length; i++)
+            {
+                string key = i == 0 && mission && mission.Carrying ? "10-Filter" :
+                    i == 1 && power && power.Carrying ? "11-SolarPanel" : SlotIcon(equipment ? equipment.SlotItem(i) : null);
+                if (!slotImages[i]) continue;
+                if (slotImageKeys[i] != key)
+                {
+                    slotImageKeys[i] = key;
+                    slotImages[i].sprite = key == null ? null : Resources.Load<Sprite>("SupplyTablet/Icons/" + key);
+                }
+                slotImages[i].gameObject.SetActive(slotImages[i].sprite != null && key != null);
+                if (key == "10-Filter") itemNames[i].text = "Фильтр";
+                if (key == "11-SolarPanel") itemNames[i].text = "Панель";
+            }
             hatchKey.text = nearDoor ? (hatchOpen ? "F  Закрыть люк" : "F  Открыть люк") : "";
             action.text = prompt.Trim();
             if (interactionRegion) interactionRegion.anchoredPosition = new Vector2(0, 276);
@@ -515,7 +619,7 @@ namespace MissionMoon
                 float bearing = Mathf.Atan2(toTarget.x,toTarget.z) * Mathf.Rad2Deg;
                 float offset = Mathf.DeltaAngle(eye.eulerAngles.y,bearing);
                 capsuleMarker.rectTransform.anchoredPosition = new Vector2(125 + Mathf.Clamp(offset * 2.6f, -125, 125), -1);
-                                string target = panel ? (power && power.Carrying ? "УСТАНОВКА" : "ПАНЕЛЬ") : "КАПСУЛА";
+                string target = !string.IsNullOrEmpty(markerName) ? markerName : panel ? (power && power.Carrying ? "УСТАНОВКА" : "ПАНЕЛЬ") : "КАПСУЛА";
                 capsuleMarker.text = offset < -56 ? "‹  " + target : offset > 56 ? target + "  ›" : "|  " + target;
             }
         }
@@ -541,7 +645,8 @@ namespace MissionMoon
             }
             if (economy && supplyBalance)
             {
-                supplyBalance.SetText("РУДА  <color=#FFB24D>{0}</color>   /   СЛИТКИ  <color=#FFB24D>{1}</color>", (float)economy.RawIron, (float)economy.Ingots);
+                supplyBalance.SetText("×{0}", (float)economy.RawIron);
+                if (ingotBalance) ingotBalance.SetText("×{0}", (float)economy.Ingots);
                 supplyNotice.text = economy.Status;
                 if (deliveryRegion) deliveryRegion.gameObject.SetActive(!string.IsNullOrWhiteSpace(supplyNotice.text));
                 if (deliveryProgress)
@@ -562,6 +667,25 @@ namespace MissionMoon
             bool full = Mathf.Approximately(amount, 1f);
             throwFill.fillAmount = full ? 1f : amount;
             throwReady.SetActive(full);
+        }
+
+        static string SlotIcon(CarryableItem item)
+        {
+            if (!item) return null;
+            if (item.material == IronMaterial.Ore) return "12-IronOre";
+            if (item.material == IronMaterial.Ingot) return "13-IronIngot";
+            switch (item.supplyItem)
+            {
+                case SupplyItemId.Furnace: return "01-Furnace";
+                case SupplyItemId.MethaneTank: return item.charge > .001f ? "15-CH4-Full" : "02-CH4";
+                case SupplyItemId.OxygenTank: return item.charge > .001f ? "14-O2-Full" : "03-O2";
+                case SupplyItemId.Drill: return "04-Drill";
+                case SupplyItemId.Battery: return item.charge > .001f ? "16-Battery-Full" : "05-Battery";
+                case SupplyItemId.Platform: return "06-Platform";
+                case SupplyItemId.ChargingStation: return "07-Charging-Station";
+                case SupplyItemId.Hammer: return "08-Hammer";
+                default: return item.canMineIron ? "09-Pickaxe" : null;
+            }
         }
 
         public void SelectSlot(int index)

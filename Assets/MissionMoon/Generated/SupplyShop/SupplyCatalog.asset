@@ -82,7 +82,7 @@ MonoBehaviour:
     description: "\u0420\u0443\u0447\u043D\u043E\u0439 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u0434\u043B\u044F \u0434\u043E\u0431\u044B\u0447\u0438"
     price: 1
     payment: 2
-    itemPrefab: {fileID: 1668478712119342749, guid: c03fb76e79d6dca4ebee922d3238e422, type: 3}
+    itemPrefab: {fileID: 8975071465197072762, guid: a42fe5b740709384492ee0734b2d1658, type: 3}
     placedModel: {fileID: 0}
     footprint: {x: 1, y: 1, z: 1}
   saucerPrefab: {fileID: 3854178770342571262, guid: dd0d42dba1bd0d941bf7b0b44dac45b5, type: 3}
