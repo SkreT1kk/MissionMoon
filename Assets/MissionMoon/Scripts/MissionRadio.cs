@@ -134,7 +134,7 @@ namespace MissionMoon
 
         void Update()
         {
-            if (!group || !director) return;
+            if (PauseMenu.IsPaused || !group || !director) return;
             if (!tablet) tablet = FindAnyObjectByType<SupplyTablet>();
             if (!director.InControl || director.PlayerFailed || tablet && tablet.IsOpen)
             { group.alpha = 0; return; }

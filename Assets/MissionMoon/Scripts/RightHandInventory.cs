@@ -107,6 +107,7 @@ namespace MissionMoon
 
         void Update()
         {
+            if (PauseMenu.BlocksGameplayInput) { CancelThrowCharge(); return; }
             for (int i=0;i<slots.Length;i++)
             {
                 if (!Reserved(i) || !slots[i]) continue;

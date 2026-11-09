@@ -172,6 +172,7 @@ namespace MissionMoon
 
         void LateUpdate()
         {
+            if (PauseMenu.BlocksGameplayInput) return;
             if (sitting || !animator.gameObject.activeSelf || view.transform.parent != eye) return;
             if (Time.frameCount != forcedFirstPersonFrame && Application.isFocused && Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
                 thirdPerson = !thirdPerson;

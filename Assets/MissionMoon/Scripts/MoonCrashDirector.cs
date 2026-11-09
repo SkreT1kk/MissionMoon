@@ -175,6 +175,7 @@ namespace MissionMoon
         public void SetHatch(bool open) { HatchOpen = open; }
         void Update()
         {
+            if (PauseMenu.BlocksGameplayInput) return;
             if (Application.isFocused && Keys != null && Keys.rKey.wasPressedThisFrame)
             { if (checkpoint) checkpoint.Recover(); else RestartIntro(); return; }
             if (suitOxygenDepleted) return;
@@ -201,6 +202,7 @@ namespace MissionMoon
         }
         void LateUpdate()
         {
+            if (PauseMenu.IsPaused) return;
             UpdateHatch(Time.deltaTime);
             if (crashStates) crashStates.EvaluateIntro(InControl ? 18 : Elapsed);
             if (InControl && rover && rover.Riding) rover.PositionCamera(view);

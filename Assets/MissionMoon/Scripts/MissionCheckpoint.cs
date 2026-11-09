@@ -92,19 +92,25 @@ namespace MissionMoon
 
         void Update()
         {
-            if (!director || restoring || loading) return;
+            if (PauseMenu.IsPaused || !director || restoring || loading) return;
             if (director.PlayerFailed)
             {
-                if (failedAt < 0) failedAt = Time.unscaledTime;
-                if (Time.unscaledTime - failedAt >= 2) Recover();
+                if (failedAt < 0) failedAt = Time.time;
+                if (Time.time - failedAt >= 2) Recover();
                 return;
             }
             failedAt = -1;
             int stage = director.CurrentMissionNumber;
             var power = director.GetComponent<ShipPowerMission>();
             if (power && power.FinalSystemsChecked) stage = 13;
-            if (director.InControl && stage > savedStage && !busy && Time.unscaledTime >= retryAt)
+            if (director.InControl && stage > savedStage && !busy && Time.time >= retryAt)
                 StartCoroutine(WriteCheckpoint(stage));
+        }
+
+        internal static void RestartFromBeginning(int buildIndex)
+        {
+            skipLoadOnce = true;
+            SceneManager.LoadScene(buildIndex);
         }
 
         public void Recover()
@@ -131,7 +137,7 @@ namespace MissionMoon
             }
             catch (Exception e)
             {
-                retryAt = Time.unscaledTime + 5;
+                retryAt = Time.time + 5;
                 if (hud) hud.ShowSaveError();
                 Debug.LogWarning("Не удалось сохранить задание: " + e.Message);
             }
