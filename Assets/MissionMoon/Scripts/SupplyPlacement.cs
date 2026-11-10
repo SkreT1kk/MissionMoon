@@ -213,12 +213,14 @@ namespace MissionMoon
                     }
                 moving = null; cargo.Clear(); cargoPositions.Clear(); cargoRotations.Clear(); oldWires.Clear();
                 economy.Notify("ОБОРУДОВАНИЕ ПЕРЕНЕСЕНО");
+                GameAudio.Play(AudioCue.Drop, point, .6f);
                 Cancel();
                 return true;
             }
             var station = RestoreStructure(product, point + Vector3.up * .02f, rotation);
             if (!inventory.ConsumeSelected(package)) { Destroy(station.gameObject); return false; }
             economy.Notify(product.title + " · УСТАНОВЛЕНО");
+            GameAudio.Play(AudioCue.Drop, station.transform.position, .6f);
             Cancel();
             return true;
         }

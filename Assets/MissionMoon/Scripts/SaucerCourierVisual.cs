@@ -19,10 +19,12 @@ namespace MissionMoon
         MaterialPropertyBlock properties;
         float beamLength = 2.5f;
         float hoverHeight;
+        AudioSource propulsion;
 
         internal void Initialize(Transform housing, AnimationClip authoredEffects, Material warpMaterial, Camera camera, Vector3 site, float height)
         {
             hoverHeight = Mathf.Max(4, height);
+            propulsion = GameAudio.CourierEngine(transform);
             model = housing;
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
                 if (renderer.name.StartsWith("Supply parcel", System.StringComparison.Ordinal) ||
@@ -103,6 +105,12 @@ namespace MissionMoon
             float departure = age - departureAt;
             bool visible = arrival >= 0 && departure < JumpSeconds;
             model.gameObject.SetActive(visible);
+            if (propulsion)
+            {
+                propulsion.volume = visible ? .24f : 0;
+                if (visible && !propulsion.isPlaying) propulsion.Play();
+                else if (!visible && propulsion.isPlaying) propulsion.Stop();
+            }
             if (visible)
             {
                 if (arrival < JumpSeconds)

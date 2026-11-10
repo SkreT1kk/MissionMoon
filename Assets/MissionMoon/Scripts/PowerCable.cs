@@ -9,7 +9,6 @@ namespace MissionMoon
         public PowerPort Output { get; private set; }
         public PowerPort Input { get; private set; }
         public float Length { get; private set; }
-        public bool PathClear { get; private set; }
         public IReadOnlyList<Vector3> Route => route;
         LunarPowerNetwork network;
         Mesh mesh;
@@ -99,7 +98,6 @@ namespace MissionMoon
             Vector3 leadB = b + outwardB * .08f;
             route.Add(leadA);
             var waypoints = network.PlanRoute(leadA, leadB, Output, Input);
-            bool routed = waypoints != null;
             waypoints ??= new[] { new Vector3(leadA.x, 0, leadA.z), new Vector3(leadB.x, 0, leadB.z) };
             float distance = 0;
             for (int i = 1; i < waypoints.Length; i++) distance += Vector2.Distance(new Vector2(waypoints[i - 1].x, waypoints[i - 1].z), new Vector2(waypoints[i].x, waypoints[i].z));
@@ -123,12 +121,10 @@ namespace MissionMoon
             route.Add(leadB);
             route.Add(b);
             Length = 0;
-            PathClear = routed;
             for (int i = 1; i < route.Count; i++)
             {
                 Vector3 delta = route[i] - route[i - 1];
                 Length += delta.magnitude;
-                if (!network.SegmentClear(route[i - 1], route[i], Output, Input)) PathClear = false;
             }
             const int sides = 8;
             var vertices = new Vector3[route.Count * (sides + 1)];

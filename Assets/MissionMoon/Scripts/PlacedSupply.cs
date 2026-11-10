@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace MissionMoon
@@ -8,7 +7,6 @@ namespace MissionMoon
         public SupplyItemId kind;
         public Vector3 footprint;
         LunarEconomy economy;
-        TextMeshPro label;
         float remaining;
         bool boosted;
         PowerDevice power;
@@ -24,17 +22,6 @@ namespace MissionMoon
             kind = product.id;
             footprint = product.footprint;
             economy = owner;
-            var text = new GameObject("Structure label", typeof(TextMeshPro));
-            text.transform.SetParent(transform, false);
-            text.transform.localPosition = new Vector3(0, footprint.y + .18f, 0);
-            label = text.GetComponent<TextMeshPro>();
-            label.font = owner.Typeface;
-            label.fontSize = 2.4f;
-            label.alignment = TextAlignmentOptions.Center;
-            label.rectTransform.sizeDelta = new Vector2(2.5f, .5f);
-            label.color = new Color32(255, 181, 105, 255);
-            label.gameObject.SetActive(kind != SupplyItemId.ChargingStation);
-            UpdateLabel();
         }
 
         public bool TrySmelt(out string message)
@@ -56,7 +43,7 @@ namespace MissionMoon
             remaining = economy.Catalog.smeltSeconds;
             boosted = false;
             message = "ПЛАВКА НАЧАТА";
-            UpdateLabel();
+            GameAudio.Play(AudioCue.Use, transform.position);
             return true;
         }
 
@@ -78,18 +65,10 @@ namespace MissionMoon
                 {
                     var position = Surface + transform.forward * (.4f + footprint.z * .5f) + Vector3.up * .15f;
                     economy.SpawnItem(economy.Catalog.ingotPrefab, position, Vector3.up * .2f);
+                    GameAudio.Play(AudioCue.Success, transform.position, .6f);
                 }
             }
-            UpdateLabel();
-            if (economy && economy.View)
-                label.transform.rotation = economy.View.transform.rotation;
         }
 
-        void UpdateLabel()
-        {
-            if (!label) return;
-            label.text = kind == SupplyItemId.Platform ? "ПЛОЩАДКА" : kind == SupplyItemId.ChargingStation ? "ЗАРЯДНАЯ СТАНЦИЯ" :
-                Processing ? power && power.Powered ? $"ПЕЧЬ · {Mathf.CeilToInt(remaining)} с" : "ПЕЧЬ · НЕТ ЭНЕРГИИ" : "ПЕЧЬ";
-        }
     }
 }

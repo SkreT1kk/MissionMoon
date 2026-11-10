@@ -34,7 +34,7 @@ namespace MissionMoon
         void Build(TMP_FontAsset font, Sprite ring)
         {
             viewport = Rect("Bearing viewport", transform, 20, -40, 520, 40);
-            viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
+            viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>().softness = new Vector2Int(12, 0);
             for (int i = 0; i < ticks.Length; i++)
             {
                 bool major = i % 6 == 0;
@@ -53,7 +53,7 @@ namespace MissionMoon
             }
             Picture("Bearing baseline", transform, 20, -79, 520, 2, new Color(.72f, .80f, .81f, .5f));
             Picture("Fixed heading index", transform, Center - 1.5f, -65, 3, 20, Amber);
-            heading = Text("Navigation heading", transform, font, "000°", 230, -86, 100, 29, 24, White);
+            heading = Text("Navigation heading", transform, font, "000°", 230, -86, 100, 32, 24, White);
             Picture("Heading left wing", transform, 209, -101, 14, 2, Amber);
             Picture("Heading right wing", transform, 337, -101, 14, 2, Amber);
 
@@ -87,7 +87,7 @@ namespace MissionMoon
             bool left = offset < -57, right = offset > 57;
             edgeArrow.gameObject.SetActive(left || right);
             edgeArrow.text = left ? "‹" : "›";
-            edgeArrow.rectTransform.anchoredPosition = new Vector2(left ? -21 : 37, -1);
+            edgeArrow.rectTransform.anchoredPosition = new Vector2(left ? -17 : 33, -1);
         }
 
         void UpdateScale(float yaw)
@@ -101,6 +101,7 @@ namespace MissionMoon
                 if (i % 6 != 0) continue;
                 var label = labels[i / 6];
                 label.rectTransform.anchoredPosition = new Vector2(x, 0);
+                label.gameObject.SetActive(x >= 30 && x <= 490);
             }
             heading.SetText("{0:000}°", Mathf.RoundToInt(Mathf.Repeat(yaw, 360)) % 360);
         }

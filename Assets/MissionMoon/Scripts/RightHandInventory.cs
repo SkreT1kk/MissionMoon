@@ -219,6 +219,7 @@ namespace MissionMoon
 
         internal void PlayRepairSwing()
         {
+            GameAudio.Play(AudioCue.Repair);
             visual.ForceFirstPerson();
             miningSwingDuration = .28f;
             miningSwingUntil = Time.time + miningSwingDuration;
@@ -241,6 +242,7 @@ namespace MissionMoon
                     miningSwingDuration = .18f;
                     miningSwingUntil = Time.time + miningSwingDuration;
                     rubble.Cut(hit.point, hit.normal);
+                    GameAudio.DrillAt(hit.point);
                     if (rubble.Broken) return "КАМЕНЬ РАЗБИТ · ПРОХОД ОСВОБОЖДАЕТСЯ";
                 }
                 return $"УДЕРЖИВАЙ ЛКМ — РАЗБИРАТЬ ЗАВАЛ · {rubble.Progress * 100:0}%";
@@ -258,6 +260,8 @@ namespace MissionMoon
                 miningSwingDuration = drill ? .14f : .28f;
                 miningSwingUntil = Time.time + miningSwingDuration;
                 rock.MineIron(hit.collider, this);
+                if (drill) GameAudio.DrillAt(hit.point);
+                else GameAudio.Play(AudioCue.Strike, hit.point);
                 if (!rock.CanMineIron) return "РУДА ДОБЫТА · E — ПОДОБРАТЬ";
             }
             return $"ЛКМ — {(tool.supplyItem == SupplyItemId.Drill ? "БУРИТЬ" : "УДАРИТЬ КИРКОЙ")} · {rock.MiningHits}/{LunarRock.HitsToMine}";
@@ -303,6 +307,7 @@ namespace MissionMoon
             CancelThrowCharge();
             RefreshHeldVisual();
             item.Store(owner);
+            GameAudio.Play(AudioCue.Use);
             return true;
         }
 
@@ -315,6 +320,7 @@ namespace MissionMoon
             Selected = free;
             item.Store(transform);
             RefreshHeldVisual();
+            GameAudio.Play(AudioCue.Pickup);
             return true;
         }
 

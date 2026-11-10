@@ -251,6 +251,8 @@ namespace MissionMoon
             foreach (var text in GetComponentsInChildren<TextMeshProUGUI>(true))
             {
                 text.fontStyle = FontStyles.Normal;
+                // Inactive labels have not run Awake when the shared font material changes.
+                _ = text.canvasRenderer;
                 text.outlineWidth = .08f;
                 text.color = Muted;
                 text.textWrappingMode = TextWrappingModes.Normal;

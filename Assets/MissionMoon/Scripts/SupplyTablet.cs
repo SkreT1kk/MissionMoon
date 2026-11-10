@@ -412,14 +412,16 @@ namespace MissionMoon
                 ScreenWidth, ScreenHeight);
             content.localScale = new Vector3(ContentScale, ContentScale, 1f);
             Panel(content, "Header line", 34, 111, 932, 2, FocusColor);
-            Panel(content, "Signal lamp", 36, 31, 11, 11, Accent);
-            Label(content, "Network", "ЛУННАЯ ДОСТАВКА", 55, 25, 550, 31, 21, Accent);
-            Label(content, "Title", "Магазин", 34, 51, 620, 58, 46, Pale);
+            var deliveryIcon = Panel(content, "Lunar delivery icon", 33, 24, 29, 29, Color.white);
+            deliveryIcon.sprite = Resources.Load<Sprite>("SupplyTablet/Icons/21-Delivery");
+            deliveryIcon.preserveAspect = true;
+            Label(content, "Network", "ЛУННАЯ ДОСТАВКА", 72, 25, 533, 31, 21, Accent);
+            Label(content, "Title", "Магазин", 34, 51, 620, 58, 44, Pale);
             PaymentIcon(content, "Ore balance icon", IronMaterial.Ore, 656, 59, 42);
             walletLabel = Label(content, "Currency", "", 703, 54, 78, 52, 25, Pale, TextAlignmentOptions.Left);
             PaymentIcon(content, "Ingot balance icon", IronMaterial.Ingot, 795, 59, 42);
             ingotWalletLabel = Label(content, "Metal currency", "", 842, 54, 123, 52, 25, Pale, TextAlignmentOptions.Left);
-            Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 114, 550, 19, 17, Muted);
+            Label(content, "Catalog", "КАТАЛОГ  /  ОРБИТАЛЬНАЯ ДОСТАВКА", 36, 114, 550, 24, 17, Muted);
 
             float cardHeight = Mathf.Min(MaxCardHeight, 384f / Catalog.products.Length - 4f);
             for (int i = 0; i < Catalog.products.Length; i++)
@@ -448,7 +450,7 @@ namespace MissionMoon
                 PaymentIcon(card, "Price resource icon", product.payment, 600, 1, cardHeight - 2);
                 Label(card, "Price", "×" + product.price, 646, 0, 104, cardHeight, 25, Accent, TextAlignmentOptions.Left);
                 orderButtons[i] = Panel(card, "Order", 782, 4, 146, cardHeight - 8, Accent);
-                Label(card, "Order label", "Заказать", 782, 4, 146, cardHeight - 8, 24, ScreenColor, TextAlignmentOptions.Center);
+                Label(card, "Order label", "Заказать", 782, 4, 146, cardHeight - 8, 20, ScreenColor, TextAlignmentOptions.Center);
             }
 
             Panel(content, "Footer line", 34, 538, 932, 2, FocusColor);

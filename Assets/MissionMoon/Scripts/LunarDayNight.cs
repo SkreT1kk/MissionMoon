@@ -37,6 +37,9 @@ namespace MissionMoon
             ambientDay = RenderSettings.ambientLight;
             CreateDisk();
             Evaluate();
+            var storm = GetComponent<LunarDustStorm>();
+            if (!storm) storm = gameObject.AddComponent<LunarDustStorm>();
+            storm.Initialize(this, director);
         }
 
         void Update()

@@ -71,10 +71,13 @@ namespace MissionMoon
         internal float SurfaceHeight(Vector3 point, PowerPort a, PowerPort b)
         {
             float floor = -100;
+            var ray = new Ray(point + Vector3.up * 20, Vector3.down);
+            if (economy.Ground && economy.Ground.Raycast(ray, out var ground, 80)) floor = ground.point.y;
             foreach (var hit in Physics.RaycastAll(point + Vector3.up * 20, Vector3.down, 80,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                if (IgnoreForCable(hit.collider, a, b) || Vector3.Dot(hit.normal, Vector3.up) < .35f) continue;
+                var support = hit.collider.GetComponentInParent<PlacedSupply>();
+                if (!support || support.kind != SupplyItemId.Platform || Vector3.Dot(hit.normal, Vector3.up) < .35f) continue;
                 floor = Mathf.Max(floor, hit.point.y);
             }
             return floor;
@@ -82,88 +85,7 @@ namespace MissionMoon
 
         internal Vector3[] PlanRoute(Vector3 a, Vector3 b, PowerPort first, PowerPort second)
         {
-            var obstacles = new List<Rect>();
-            foreach (var device in new[] { first ? first.device : null, second ? second.device : null }.Where(d => d).Distinct())
-            {
-                var colliders = device.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger && c.enabled).ToArray();
-                Bounds bounds;
-                if (colliders.Length > 0)
-                {
-                    bounds = colliders[0].bounds;
-                    foreach (var collider in colliders) bounds.Encapsulate(collider.bounds);
-                }
-                else
-                {
-                    var renderers = device.GetComponentsInChildren<Renderer>();
-                    if (renderers.Length == 0) continue;
-                    bounds = renderers[0].bounds;
-                    foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
-                }
-                const float margin = .055f;
-                obstacles.Add(Rect.MinMaxRect(bounds.min.x - margin, bounds.min.z - margin, bounds.max.x + margin, bounds.max.z + margin));
-            }
-            Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
-            bool Crosses(Vector2 from, Vector2 to, Rect rect)
-            {
-                Vector2 delta = to - from;
-                float enter = 0, exit = 1;
-                for (int axis = 0; axis < 2; axis++)
-                {
-                    float lo = (axis == 0 ? rect.xMin : rect.yMin) + .001f;
-                    float hi = (axis == 0 ? rect.xMax : rect.yMax) - .001f;
-                    if (Mathf.Abs(delta[axis]) < .000001f)
-                    { if (from[axis] <= lo || from[axis] >= hi) return false; }
-                    else
-                    {
-                        float t0 = (lo - from[axis]) / delta[axis], t1 = (hi - from[axis]) / delta[axis];
-                        enter = Mathf.Max(enter, Mathf.Min(t0, t1));
-                        exit = Mathf.Min(exit, Mathf.Max(t0, t1));
-                        if (enter >= exit) return false;
-                    }
-                }
-                return exit > .0001f && enter < .9999f;
-            }
-            var points = new List<Vector2> { Flat(a), Flat(b) };
-            foreach (var rect in obstacles)
-                points.AddRange(new[] { rect.min, new Vector2(rect.xMin, rect.yMax), rect.max, new Vector2(rect.xMax, rect.yMin) });
-            var distance = Enumerable.Repeat(float.PositiveInfinity, points.Count).ToArray();
-            var previous = Enumerable.Repeat(-1, points.Count).ToArray();
-            var visited = new bool[points.Count];
-            distance[0] = 0;
-            for (int step = 0; step < points.Count; step++)
-            {
-                int current = -1;
-                for (int i = 0; i < points.Count; i++) if (!visited[i] && (current < 0 || distance[i] < distance[current])) current = i;
-                if (current < 0 || float.IsPositiveInfinity(distance[current]) || current == 1) break;
-                visited[current] = true;
-                for (int i = 0; i < points.Count; i++)
-                {
-                    if (visited[i] || obstacles.Any(r => Crosses(points[current], points[i], r))) continue;
-                    float candidate = distance[current] + Vector2.Distance(points[current], points[i]);
-                    if (candidate >= distance[i]) continue;
-                    distance[i] = candidate; previous[i] = current;
-                }
-            }
-            if (previous[1] < 0) return null;
-            var path = new List<Vector3>();
-            for (int i = 1; i >= 0; i = previous[i]) { path.Add(new Vector3(points[i].x, 0, points[i].y)); if (i == 0) break; }
-            path.Reverse();
-            return path.ToArray();
-        }
-
-        internal bool SegmentClear(Vector3 a, Vector3 b, PowerPort startPort, PowerPort endPort)
-        {
-            Vector3 delta = b - a;
-            if (delta.sqrMagnitude < .000001f) return true;
-            foreach (var hit in Physics.SphereCastAll(a, .012f, delta.normalized, delta.magnitude,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                if (IgnoreForCable(hit.collider, startPort, endPort) || hit.collider == economy.Ground) continue;
-                var support = hit.collider.GetComponentInParent<PlacedSupply>();
-                if (support && support.kind == SupplyItemId.Platform) continue;
-                return false;
-            }
-            return true;
+            return new[] { a, b };
         }
 
         T Aim<T>(IEnumerable<T> candidates, System.Func<T, Vector3> position, System.Func<T, Vector3> outward,
@@ -183,12 +105,6 @@ namespace MissionMoon
                 float miss = Vector3.Distance(camera.position + camera.forward * along, p);
                 float score = miss + along * .008f;
                 if (miss > .24f || score > best) continue;
-                bool visible = true;
-                foreach (var hit in Physics.RaycastAll(camera.position, (p - camera.position).normalized, toCamera.magnitude,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                    if (!Contains(owner(candidate), hit.collider) && !hit.collider.transform.IsChildOf(director.player.transform))
-                    { visible = false; break; }
-                if (!visible) continue;
                 best = score;
                 target = candidate;
             }
@@ -246,7 +162,6 @@ namespace MissionMoon
             }
             wire.Preview(a, b, b.Position);
             if (wire.Length > maximumCableLength) reason = $"ПРОВОД ДЛИННЕЕ {maximumCableLength:0} м";
-            else if (!wire.PathClear) reason = "ПРОВОДУ МЕШАЕТ ПРЕПЯТСТВИЕ";
             if (reason.Length > 0)
             {
                 if (created) Destroy(wire.gameObject);
@@ -260,6 +175,7 @@ namespace MissionMoon
             cables.Add(wire);
             if (wire == preview) { preview = null; start = null; }
             economy.Notify("ПРОВОД ПОДКЛЮЧЁН");
+            GameAudio.Play(AudioCue.Use, input.Position);
             return true;
         }
 
@@ -280,6 +196,7 @@ namespace MissionMoon
         public void Disconnect(PowerCable wire)
         {
             if (!wire) return;
+            GameAudio.Play(AudioCue.Use, wire.Output ? wire.Output.Position : wire.transform.position, .65f);
             if (wire.Output && wire.Output.Cable == wire) wire.Output.Cable = null;
             if (wire.Input && wire.Input.Cable == wire) wire.Input.Cable = null;
             cables.Remove(wire);
@@ -303,7 +220,6 @@ namespace MissionMoon
                 preview.Preview(start, target, loose);
                 bool valid = CanConnect(start, target, out string reason);
                 if (preview.Length > maximumCableLength) { valid = false; reason = $"ПРОВОД ДЛИННЕЕ {maximumCableLength:0} м"; }
-                else if (!preview.PathClear) { valid = false; reason = "ПРОВОДУ МЕШАЕТ ПРЕПЯТСТВИЕ"; }
                 preview.Tint(valid, target != null);
                 if (target) target.SetIndicator(valid ? new Color(.25f, 1, .6f) : new Color(1, .3f, .15f));
                 Hint = valid ? $"E — ПОДКЛЮЧИТЬ · {preview.Length:0.0} / {maximumCableLength:0} м · ПКМ — ОТМЕНА" :

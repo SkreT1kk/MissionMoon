@@ -179,6 +179,8 @@ namespace MissionMoon
             body.shadowCastingMode = thirdPerson ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
             if (!thirdPerson) { view.transform.localPosition = cameraMotion; return; }
 
+            // Helmet distress rotation belongs to first person, not the follow camera.
+            view.transform.localRotation = Quaternion.identity;
             const float cameraDistance = 3f;
             float distance = cameraDistance;
             foreach (var hit in Physics.SphereCastAll(eye.position, .12f, -eye.forward, cameraDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))

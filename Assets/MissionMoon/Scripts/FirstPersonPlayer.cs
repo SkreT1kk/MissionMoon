@@ -17,6 +17,8 @@ namespace MissionMoon
         const float InjuredWalkMultiplier = .3f;
         float yaw, pitch, fallSpeed;
         float airbornePeak = float.NegativeInfinity;
+        Vector3 stormVelocity;
+        bool stormLandingInjury;
         public bool LegsInjured { get; private set; }
         public bool BodyInjured { get; private set; }
         public void HealLegs() => LegsInjured = false;
@@ -36,12 +38,36 @@ namespace MissionMoon
         AstronautPlayerVisual astronaut;
         CharacterController Controller => GetComponent<CharacterController>();
 
+        internal bool ApplyStormGust(Vector3 impulse)
+        {
+            if (!Controller.enabled || !gameObject.activeInHierarchy) return false;
+            stormVelocity = Vector3.ClampMagnitude(new Vector3(impulse.x, 0, impulse.z), 12);
+            fallSpeed = Mathf.Max(fallSpeed, impulse.y);
+            stormLandingInjury = true;
+            CancelJumpCharge();
+            return true;
+        }
+
+        void InjureLegs()
+        {
+            bool newlyInjured = !LegsInjured;
+            LegsInjured = true;
+            if (newlyInjured) GameAudio.Play(AudioCue.Bones);
+            if (astronaut) astronaut.ForceFirstPerson();
+            if (newlyInjured && stormLandingInjury)
+            {
+                var economy = FindAnyObjectByType<LunarEconomy>();
+                if (economy) economy.Notify("ТРАВМА НОГ · НУЖНА АПТЕЧКА");
+            }
+        }
+
         public void Teleport(Vector3 position)
         {
             var c=Controller;bool wasEnabled=c.enabled;c.enabled=false;
             transform.position=position;fallSpeed=0;c.enabled=wasEnabled;
             groundVelocity = Vector3.zero;
             airVelocity = Vector3.zero;
+            stormVelocity = Vector3.zero; stormLandingInjury = false;
             airbornePeak = float.NegativeInfinity;
             CancelJumpCharge();
         }
@@ -53,6 +79,7 @@ namespace MissionMoon
             fallSpeed=0; ApplyLook(); Capture(Application.isFocused);
             groundVelocity = Vector3.zero;
             airVelocity = Vector3.zero;
+            stormVelocity = Vector3.zero; stormLandingInjury = false;
             airbornePeak = float.NegativeInfinity;
             oxygen = GetComponent<OxygenReserve>();
             astronaut = GetComponent<AstronautPlayerVisual>();
@@ -194,7 +221,9 @@ namespace MissionMoon
             }
             var horizontal = wasGrounded ? groundVelocity : oxygen && !oxygen.InsideCabin ? airVelocity : targetVelocity;
             var before = transform.position;
-            var collisions=controller.Move((horizontal+Vector3.up*fallSpeed)*deltaTime);
+            var collisions=controller.Move((horizontal+stormVelocity+Vector3.up*fallSpeed)*deltaTime);
+            stormVelocity = Vector3.MoveTowards(stormVelocity,Vector3.zero,(wasGrounded ? 10f : 1.4f)*deltaTime);
+            if ((collisions&CollisionFlags.Sides)!=0) stormVelocity *= .25f;
             if((collisions&CollisionFlags.Above)!=0&&fallSpeed>0)fallSpeed=0;
             if ((!wasGrounded || canThrust) && (collisions&CollisionFlags.Sides)!=0 && deltaTime > 0)
             {
@@ -204,17 +233,22 @@ namespace MissionMoon
                 if (wasGrounded) groundVelocity = airVelocity;
             }
             bool grounded = HasGroundSupport(controller);
+            if (stormLandingInjury && (grounded || (collisions&CollisionFlags.Sides)!=0))
+            {
+                InjureLegs();
+                stormLandingInjury = false;
+            }
             if (!wasGrounded || !grounded)
                 airbornePeak = Mathf.Max(airbornePeak, Mathf.Max(before.y, transform.position.y));
             if (grounded)
             {
                 if (!wasGrounded)
                 {
+                    if (fallSpeed < -1.5f) GameAudio.Play(AudioCue.Landing, null, Mathf.Clamp01(-fallSpeed / 6));
                     groundVelocity = Vector3.zero;
                     if (airbornePeak - transform.position.y >= LegInjuryDrop)
                     {
-                        LegsInjured = true;
-                        if(astronaut)astronaut.ForceFirstPerson();
+                        InjureLegs();
                     }
                 }
                 airbornePeak = float.NegativeInfinity;

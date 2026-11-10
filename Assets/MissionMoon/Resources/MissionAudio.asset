@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ee3fab6e39c9284e8f0178a64d67695, type: 3}
+  m_Name: MissionAudio
+  m_EditorClassIdentifier: Assembly-CSharp::MissionMoon.MissionAudioLibrary
+  breathe: {fileID: 8300000, guid: 443b28c159d84e14f8d153253863add7, type: 3}
+  brokenBones: {fileID: 8300000, guid: ac9d44252a4b7274daaea52ec09b1691, type: 3}
+  itemDrop: {fileID: 8300000, guid: dd71d1c849d1aea439714dc9dc9bcda6, type: 3}
+  itemPick: {fileID: 8300000, guid: 4ee257adc59be594cab3ea616afffefb, type: 3}
+  jetpack: {fileID: 8300000, guid: 112edb0c375f32046a26fcad7fba6d6e, type: 3}
+  menuAmbience: {fileID: 8300000, guid: 34f87a4c8aa94aa46b37ab9c70ee0f3f, type: 3}
+  shipFly: {fileID: 8300000, guid: 84a06011e38318949817275e49e0bc49, type: 3}
+  shipLand: {fileID: 8300000, guid: 04fa3e4cfe80fc246b18fd715867c2e2, type: 3}

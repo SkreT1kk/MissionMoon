@@ -42,6 +42,8 @@ namespace MissionMoon
 
         void Awake()
         {
+            foreach (var part in GetComponentsInChildren<Transform>(true))
+                if (part.name == "MM-06" || part.name == "MISSION MOON") part.gameObject.SetActive(false);
             if (!terrain || wheels == null || wheels.Length != 6 || !treadMaterial)
             {
                 enabled = false;
@@ -213,6 +215,41 @@ namespace MissionMoon
         void PositionRider(Transform rider)
         {
             rider.GetComponent<AstronautPlayerVisual>().AlignRoverSeat(seat ? seat : transform);
+        }
+
+        internal void ReturnToSafeRoute(Vector3 position, Quaternion rotation, Transform rider)
+        {
+            // Loose delivered equipment resting in the bed must travel with the vehicle too.
+            var oldPosition = transform.position;
+            var turn = rotation * Quaternion.Inverse(transform.rotation);
+            foreach (var mesh in GetComponentsInChildren<MeshRenderer>())
+            {
+                if (mesh.name != "Cargo bed") continue;
+                var cargo = mesh.bounds;
+                cargo.center += Vector3.up * .85f;
+                cargo.Expand(new Vector3(.25f, 1.8f, .25f));
+                foreach (var item in FindObjectsByType<CarryableItem>(FindObjectsSortMode.None))
+                {
+                    if (item.Stored || item.transform.IsChildOf(transform) || !cargo.Contains(item.transform.position)) continue;
+                    var destination = position + turn * (item.transform.position - oldPosition);
+                    var itemRotation = turn * item.transform.rotation;
+                    item.transform.SetPositionAndRotation(destination, itemRotation);
+                    var cargoBody = item.GetComponent<Rigidbody>();
+                    if (!cargoBody) continue;
+                    cargoBody.position = destination; cargoBody.rotation = itemRotation;
+                    if (!cargoBody.isKinematic) cargoBody.linearVelocity = cargoBody.angularVelocity = Vector3.zero;
+                }
+                break;
+            }
+            throttleInput = steeringInput = contactLostTime = markDistance = velocity = 0;
+            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            body.position = position; body.rotation = rotation;
+            transform.SetPositionAndRotation(position, rotation);
+            center = position;
+            forward = Vector3.ProjectOnPlane(rotation * Vector3.forward, Vector3.up).normalized;
+            right = Vector3.Cross(Vector3.up, forward);
+            if (Riding) PositionRider(rider);
+            Physics.SyncTransforms();
         }
 
         public void ResetDrive()

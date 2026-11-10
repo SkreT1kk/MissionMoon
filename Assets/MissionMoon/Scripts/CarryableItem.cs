@@ -31,6 +31,7 @@ namespace MissionMoon
         Collider[] ignoredOwners;
         float restoreCollisionAt;
         float releaseRadius = .12f;
+        float nextImpactSound;
         public float ReleaseRadius => releaseRadius;
 
         void Awake()
@@ -48,6 +49,7 @@ namespace MissionMoon
 
         public void Store(Transform inventory)
         {
+            if (!Stored) GameAudio.Play(AudioCue.Pickup);
             RestoreOwnerCollisions();
             Stored = true;
             if (body)
@@ -112,6 +114,13 @@ namespace MissionMoon
         }
 
         void OnDisable() { RestoreOwnerCollisions(); }
+
+        void OnCollisionEnter(Collision hit)
+        {
+            if (Stored || Time.time < nextImpactSound || hit.relativeVelocity.magnitude < .35f) return;
+            nextImpactSound = Time.time + .4f;
+            GameAudio.Play(AudioCue.Drop, transform.position, Mathf.Clamp(hit.relativeVelocity.magnitude / 3, .25f, 1));
+        }
 
         public void SetCharge(float value)
         {

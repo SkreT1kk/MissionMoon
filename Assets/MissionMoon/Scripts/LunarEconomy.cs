@@ -107,11 +107,12 @@ namespace MissionMoon
 
         public bool TryOrder(int index)
         {
-            if (!CanOrder(index, out string reason)) { Notify(reason); return false; }
+            if (!CanOrder(index, out string reason)) { Notify(reason); GameAudio.Play(AudioCue.Error); return false; }
             var product = catalog.products[index];
             if (!FindDeliverySite(out var site))
             {
                 Notify("НЕТ СВОБОДНОГО МЕСТА ДЛЯ ГРУЗА");
+                GameAudio.Play(AudioCue.Error);
                 return false;
             }
             courier = new GameObject("UFO courier");
@@ -145,6 +146,7 @@ namespace MissionMoon
             released = false;
             courierVisual.Evaluate(0, dropAt, deliveryPoint);
             Notify("ЗАКАЗ ПРИНЯТ");
+            GameAudio.Play(AudioCue.Success, null, .65f);
             return true;
         }
 
@@ -260,6 +262,7 @@ namespace MissionMoon
                 {
                     rig.HealLegs();
                     Notify("НОГИ ВЫЛЕЧЕНЫ · СКОРОСТЬ ВОССТАНОВЛЕНА");
+                    GameAudio.Play(AudioCue.Use);
                 }
             }
             else if (item.supplyItem == SupplyItemId.OxygenTank)
@@ -290,6 +293,7 @@ namespace MissionMoon
                 AttachDrillBatteryVisual(drill, item.model);
                 inventory.ConsumeSelected(item);
                 Notify("АККУМУЛЯТОР УСТАНОВЛЕН В ДРЕЛЬ");
+                GameAudio.Play(AudioCue.Use);
             }
             else if (item.supplyItem == SupplyItemId.MethaneTank)
             {

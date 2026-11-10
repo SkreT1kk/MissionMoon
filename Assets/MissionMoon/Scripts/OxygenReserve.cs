@@ -49,6 +49,13 @@ namespace MissionMoon
 
         public void StopThrust() => ThrustDirection = Vector3.zero;
 
+        // The departure sequence owns oxygen while normal survival updates are suspended.
+        internal void VentForDeparture(float remainingFraction)
+        {
+            Amount = capacity * Mathf.Clamp01(remainingFraction);
+            StopThrust();
+        }
+
         public Vector3 ApplyThrust(Vector3 velocity, Vector3 direction, float deltaTime)
         {
             if (InsideCabin || Pressurized || Amount <= 0 || deltaTime <= 0) return velocity;

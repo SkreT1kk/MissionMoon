@@ -37,7 +37,7 @@ namespace MissionMoon
             "Метан доставлен. Осталось выправить две опоры, двигатель, баллон и корпус. На каждый ремонт уйдёт один слиток.",
             "Повреждения устранены. Возьми полный баллон метана и заправь корабль у кресла пилота.",
             "Топливо на борту. Закрой люк, пополни кислород и проверь системы из кресла пилота.",
-            "Все проверки пройдены. Воздух есть, топливо на борту. Можно возвращаться домой."
+            "Все проверки пройдены. Воздух есть, топливо на борту. Нажми запуск из кресла пилота. Возвращаемся домой."
         };
 
         MoonCrashDirector director;
@@ -80,12 +80,12 @@ namespace MissionMoon
         {
             root = (RectTransform)transform;
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(0, 1);
-            root.sizeDelta = new Vector2(420, 256);
+            root.sizeDelta = new Vector2(420, 276);
             root.anchoredPosition = new Vector2(40, -238);
             group = GetComponent<CanvasGroup>();
             group.alpha = 0; group.interactable = group.blocksRaycasts = false;
-            Box("Shadow", 0, -5, 420, 256, new Color(0, 0, 0, .20f), true);
-            Box("Communication plate", 0, 0, 420, 256, new Color32(11, 26, 34, 245), true);
+            Box("Shadow", 0, -5, 420, 276, new Color(0, 0, 0, .20f), true);
+            Box("Communication plate", 0, 0, 420, 276, new Color32(11, 26, 34, 245), true);
             Box("Copper edge", 0, -22, 3, 45, Copper);
             Box("Header separator", 24, -65, 372, 1, new Color(.50f, .70f, .73f, .22f));
             var icon = Box("Onboard emblem", 24, -20, 34, 34, Teal).GetComponent<Image>();
@@ -95,23 +95,23 @@ namespace MissionMoon
             sender.characterSpacing = 5;
             var caption = Label("Channel caption", "СЛУЖЕБНАЯ СВЯЗЬ", font, 70, -39, 220, 18, 10, Muted);
             caption.characterSpacing = 1.3f;
-            channel = Label("Transmission number", "RX / 01", font, 314, -18, 82, 20, 12, Copper, TextAlignmentOptions.Right);
+            channel = Label("Transmission number", "СВ / 01", font, 314, -18, 82, 20, 12, Copper, TextAlignmentOptions.Right);
             for (int i = 0; i < bars.Length; i++)
             {
                 bars[i] = Box("Signal " + i, 332 + i * 6, -47, 3, 5, Teal);
                 bars[i].pivot = new Vector2(.5f, .5f);
             }
-            title = Label("Transmission heading", "", font, 24, -78, 372, 31, 25, Cream);
+            title = Label("Transmission heading", "", font, 24, -78, 372, 34, 25, Cream);
             title.fontStyle = FontStyles.Bold;
             title.enableAutoSizing = true; title.fontSizeMin = 21; title.fontSizeMax = 25;
-            body = Label("Transmission text", "", font, 24, -116, 372, 100, 21, Cream);
+            body = Label("Transmission text", "", font, 24, -116, 372, 120, 21, Cream);
             body.lineSpacing = 3;
             body.enableAutoSizing = false;
-            Box("Reading track", 24, -227, 372, 1, new Color(.40f, .62f, .66f, .22f));
-            timeBar = Box("Reading progress", 24, -227, 372, 1, new Color(1, .70f, .30f, .65f));
-            status = Label("Reception status", "ПРИЁМ СООБЩЕНИЯ", font, 24, -236, 280, 15, 10, Muted);
+            Box("Reading track", 24, -247, 372, 1, new Color(.40f, .62f, .66f, .22f));
+            timeBar = Box("Reading progress", 24, -247, 372, 1, new Color(1, .70f, .30f, .65f));
+            status = Label("Reception status", "ПРИЁМ СООБЩЕНИЯ", font, 24, -256, 280, 15, 10, Muted);
             status.characterSpacing = 1.2f;
-            Label("Channel identification", "01 / БОРТ", font, 306, -236, 90, 15, 10, Muted, TextAlignmentOptions.Right);
+            Label("Channel identification", "01 / БОРТ", font, 306, -256, 90, 15, 10, Muted, TextAlignmentOptions.Right);
             source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false; source.spatialBlend = 0; source.volume = .12f;
             notification = MakeNotification();
@@ -123,7 +123,7 @@ namespace MissionMoon
             shown = stage; pending = 0; elapsed = 0; visible = true;
             title.text = Titles[stage]; body.text = Messages[stage];
             body.maxVisibleCharacters = 0;
-            channel.text = "RX / " + stage.ToString("00");
+            channel.text = "СВ / " + stage.ToString("00");
             duration = Mathf.Max(minimumReadingSeconds, Messages[stage].Length / 15f) + 2f;
             if (notificationSound && source)
             {

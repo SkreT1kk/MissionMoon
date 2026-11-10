@@ -181,10 +181,8 @@ namespace MissionMoon.Editor
         {var g=new GameObject(name);g.transform.SetParent(parent,false);var a=g.AddComponent<AudioSource>();a.clip=AssetDatabase.LoadAssetAtPath<AudioClip>(path);a.loop=loop;a.volume=volume;a.spatialBlend=0;a.playOnAwake=false;return a;}
         static void CreateUI(MoonCrashDirector d)
         {
-            var source=AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Fonts/LiberationSans.ttf");if(!source)throw new Exception("Import TMP Essential Resources first.");
-            font=TMP_FontAsset.CreateFontAsset(source,64,7,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,1024,1024,AtlasPopulationMode.Dynamic,true);font.name="Mission Moon Cyrillic";
-            string chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 —•…/";for(char c='А';c<='я';c++)chars+=c;chars+="Ёё";font.TryAddCharacters(chars,out string missing);
-            AssetDatabase.CreateAsset(font,Root+"/Generated/Cyrillic.asset");AssetDatabase.AddObjectToAsset(font.material,font);foreach(var t in font.atlasTextures)if(t)AssetDatabase.AddObjectToAsset(t,font);
+            font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Root+"/Resources/MissionTypeface.asset");
+            if(!font)throw new Exception("Не найден шрифт интерфейса MissionTypeface.");
             var canvas=new GameObject("HUD • mission captions",typeof(RectTransform),typeof(Canvas),typeof(UnityEngine.UI.CanvasScaler));canvas.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;var scale=canvas.GetComponent<UnityEngine.UI.CanvasScaler>();scale.uiScaleMode=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;scale.referenceResolution=new Vector2(1920,1080);scale.matchWidthOrHeight=.5f;
             d.bars=new GameObject("Cinematic letterbox",typeof(RectTransform));d.bars.transform.SetParent(canvas.transform,false);Stretch(d.bars.GetComponent<RectTransform>());
             Panel("Top bar",d.bars.transform,new Vector2(0,1),new Vector2(1,1),new Vector2(0,100),new Vector2(0,-50),Color.black);

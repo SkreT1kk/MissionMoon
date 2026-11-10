@@ -39,11 +39,41 @@ namespace MissionMoon
 
         MoonCrashDirector director;
         bool restoring, busy, loading;
+        internal bool Restoring => restoring;
         int savedStage = 1;
         float failedAt = -1, retryAt;
+        bool defeatMenuShown;
         internal static string TestSavePath;
         static bool skipLoadOnce;
         internal static string SavePath => TestSavePath ?? Path.Combine(Application.persistentDataPath, "mission-checkpoint.json");
+        internal const string MissionScenePath = "Assets/MissionMoon/Scenes/MoonCrash_Intro.unity";
+
+        static bool HasValidHeader(Save save) => save != null && save.version == 1 &&
+            save.scene == MissionScenePath && save.nextMission >= 2 && save.nextMission <= 13 &&
+            save.flags != null && save.flags.Length == 9 && save.items != null && save.structures != null &&
+            save.repairs != null && save.repairs.Length == 5 &&
+            save.filter != null && save.panel != null && save.loosePanel != null;
+
+        internal static bool TryGetResumeScene(out int buildIndex)
+        {
+            buildIndex = -1;
+            try
+            {
+                if (!File.Exists(SavePath)) return false;
+                var save = JsonUtility.FromJson<Save>(File.ReadAllText(SavePath));
+                if (!HasValidHeader(save)) return false;
+                buildIndex = SceneUtility.GetBuildIndexByScenePath(save.scene);
+                return buildIndex >= 0;
+            }
+            catch (Exception) { return false; }
+        }
+
+        internal static void ClearSavedGame()
+        {
+            // Clear the old run before starting, so dying before the first task cannot restore it.
+            foreach (string path in new[] { SavePath + ".tmp", SavePath + ".bak", SavePath })
+                if (File.Exists(path)) File.Delete(path);
+        }
 
         public void Initialize(MoonCrashDirector owner)
         {
@@ -53,11 +83,8 @@ namespace MissionMoon
             try
             {
                 var save = JsonUtility.FromJson<Save>(File.ReadAllText(SavePath));
-                if (save == null || save.version != 1 || save.scene != gameObject.scene.path || save.nextMission < 2 ||
-                    save.flags == null || save.flags.Length != 9 || save.items == null || save.structures == null || save.repairs == null)
+                if (!HasValidHeader(save) || save.scene != gameObject.scene.path)
                     throw new InvalidDataException("Checkpoint format or scene mismatch");
-                if (save.filter == null || save.panel == null || save.loosePanel == null || save.repairs.Length != 5)
-                    throw new InvalidDataException("Incomplete checkpoint");
                 var catalog = director.GetComponent<LunarEconomy>().Catalog;
                 foreach (var record in save.structures)
                     if (record == null || record.pose == null || catalog.Find(record.kind) == null || !catalog.Find(record.kind).Placeable)
@@ -92,14 +119,17 @@ namespace MissionMoon
 
         void Update()
         {
-            if (PauseMenu.IsPaused || !director || restoring || loading) return;
+            if (!director || restoring || loading) return;
             if (director.PlayerFailed)
             {
-                if (failedAt < 0) failedAt = Time.time;
-                if (Time.time - failedAt >= 2) Recover();
+                if (failedAt < 0) failedAt = Time.unscaledTime;
+                if (!defeatMenuShown && Time.unscaledTime - failedAt >= .7f)
+                    defeatMenuShown = PauseMenu.ShowDefeat(director.FailureReason);
                 return;
             }
             failedAt = -1;
+            defeatMenuShown = false;
+            if (PauseMenu.IsPaused) return;
             int stage = director.CurrentMissionNumber;
             var power = director.GetComponent<ShipPowerMission>();
             if (power && power.FinalSystemsChecked) stage = 13;
@@ -110,14 +140,21 @@ namespace MissionMoon
         internal static void RestartFromBeginning(int buildIndex)
         {
             skipLoadOnce = true;
-            SceneManager.LoadScene(buildIndex);
+            MissionIntroSequence.Begin(buildIndex);
         }
+        internal static void CancelPendingFreshStart() => skipLoadOnce = false;
 
         public void Recover()
         {
             if (loading || restoring || busy) return;
             loading = true;
             SceneManager.LoadScene(gameObject.scene.path);
+        }
+
+        internal IEnumerator SaveBeforeDeparture()
+        {
+            while (busy) yield return null;
+            yield return WriteCheckpoint(13);
         }
 
         IEnumerator WriteCheckpoint(int stage)
@@ -130,6 +167,7 @@ namespace MissionMoon
             {
                 string json = JsonUtility.ToJson(Capture(stage));
                 string temporary = SavePath + ".tmp";
+                Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
                 File.WriteAllText(temporary, json);
                 if (File.Exists(SavePath)) File.Replace(temporary, SavePath, SavePath + ".bak");
                 else File.Move(temporary, SavePath);

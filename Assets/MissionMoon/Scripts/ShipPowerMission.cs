@@ -116,7 +116,9 @@ namespace MissionMoon
                     pitch = Mathf.Clamp(pitch-delta.y*.095f,-55,55);
                 }
                 if (interact) AttemptStart();
-                return Time.time < messageUntil ? message : "E — ВСТАТЬ";
+                return Time.time < messageUntil ? message :
+                    Vector3.Dot(director.view.transform.forward, pilotSeat.forward) > .7f ?
+                    (FinalSystemsChecked ? "E — ЗАПУСК КОРАБЛЯ" : "E — ПРОВЕРИТЬ СИСТЕМЫ") : "E — ВСТАТЬ";
             }
             if (Carrying)
             {
@@ -200,10 +202,16 @@ namespace MissionMoon
                 message = "ДОЖДИСЬ ПОПОЛНЕНИЯ КИСЛОРОДА В КАБИНЕ";
             else
             {
+                if (FinalSystemsChecked)
+                {
+                    var departure = GetComponent<ShipDeparture>();
+                    if (!departure) departure = gameObject.AddComponent<ShipDeparture>();
+                    if (departure.TryBegin()) return;
+                }
                 EngineChecked = true;
                 if (director.crashStates && director.crashStates.AllRepaired && MethaneFueled) FinalSystemsChecked = true;
                 message = director.crashStates && director.crashStates.AllRepaired ?
-                    "КОРАБЛЬ ВОССТАНОВЛЕН · СИСТЕМЫ ГОТОВЫ" : "ПИТАНИЕ ЕСТЬ · ПОВРЕЖДЁН КОНТУР ДВИГАТЕЛЯ";
+                    "СИСТЕМЫ ГОТОВЫ · E — ЗАПУСК КОРАБЛЯ" : "ПИТАНИЕ ЕСТЬ · ПОВРЕЖДЁН КОНТУР ДВИГАТЕЛЯ";
             }
         }
 
@@ -212,6 +220,7 @@ namespace MissionMoon
             if (MethaneFueled || !tank || tank.supplyItem != SupplyItemId.MethaneTank || tank.charge < .999f) return false;
             tank.SetCharge(0);
             MethaneFueled = true;
+            GameAudio.Play(AudioCue.Use);
             EngineChecked = false;
             return true;
         }
@@ -249,7 +258,7 @@ namespace MissionMoon
             if (!director) return;
             powerDisplay.text = Powered ? "СЕТЬ ВКЛ. · " + solarDevice.Generation.ToString("0.0") : PanelInstalled ? "НЕТ ГЕНЕРАЦИИ" : "НЕТ СЕТИ";
             oxygenDisplay.text = director.airFilterMission.Installed ? "ФИЛЬТР В НОРМЕ" : "НЕТ ФИЛЬТРА";
-            engineDisplay.text = director.crashStates && director.crashStates.AllRepaired ? "ENGINE / REPAIRED" : EngineChecked ? "НУЖЕН РЕМОНТ" : Powered ? "К ПРОВЕРКЕ" : "ОЖИДАНИЕ";
+            engineDisplay.text = director.crashStates && director.crashStates.AllRepaired ? "ДВИГАТЕЛЬ ИСПРАВЕН" : EngineChecked ? "НУЖЕН РЕМОНТ" : Powered ? "К ПРОВЕРКЕ" : "ОЖИДАНИЕ";
             powerDisplay.color = Powered ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
             oxygenDisplay.color = director.airFilterMission.Installed ? new Color(.27f,1,.60f) : new Color(1,.58f,.20f);
             powerLamp.GetPropertyBlock(lightState);
